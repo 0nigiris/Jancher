@@ -18,6 +18,9 @@ class AppLauncher(private val context: Context) {
 
     private val users = UserResolver(context)
 
+    /** Слушатель успешных запусков: из него считается сортировка «Часто». */
+    var onLaunched: ((ComponentKey) -> Unit)? = null
+
     /**
      * @param source вью иконки: система разворачивает окно из её границ.
      *   `makeClipRevealAnimation` требует настоящую вью, поэтому без неё
@@ -34,9 +37,11 @@ class AppLauncher(private val context: Context) {
         } else {
             null
         }
-        return runCatching {
+        val ok = runCatching {
             launcherApps.startMainActivity(component, user, bounds, options)
         }.isSuccess
+        if (ok) onLaunched?.invoke(key)
+        return ok
     }
 
     fun openAppInfo(key: ComponentKey, bounds: Rect?) {

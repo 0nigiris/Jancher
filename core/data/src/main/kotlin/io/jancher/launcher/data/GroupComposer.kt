@@ -80,9 +80,10 @@ object GroupComposer {
                     ),
                 )
             }
-            // Частота использования требует разрешения на статистику;
-            // до его получения ведём себя как алфавит, а не падаем.
-            GroupSort.USAGE -> sortedBy { it.displayLabel.lowercase() }
+            // Частота считается по своим запускам, без разрешения на статистику.
+            GroupSort.USAGE -> sortedWith(
+                compareByDescending<App> { it.launchCount }.thenBy { it.displayLabel.lowercase() },
+            )
         }
 
     private fun GroupRule.matches(app: App): Boolean = when (this) {

@@ -15,6 +15,8 @@ data class App(
     val categoryHint: Int? = null,
     val firstInstallTime: Long = 0L,
     val isSystem: Boolean = false,
+    /** Сколько раз приложение открыли из Jancher: для сортировки «по частоте». */
+    val launchCount: Int = 0,
 ) {
     /** Имя, которое видит пользователь: своё, если задано. */
     val displayLabel: String get() = customLabel ?: label

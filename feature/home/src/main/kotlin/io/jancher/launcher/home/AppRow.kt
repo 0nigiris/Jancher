@@ -1,13 +1,14 @@
 package io.jancher.launcher.home
 
 import android.graphics.Rect
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,50 +18,55 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.jancher.launcher.designsystem.IosType
+import io.jancher.launcher.designsystem.LocalIos
+import io.jancher.launcher.designsystem.springPress
 import io.jancher.launcher.model.App
+import io.jancher.launcher.model.GroupLayout
 
 /**
- * Строка приложения в списке.
- *
- * Границы строки запоминаются, потому что системе нужен прямоугольник
- * источника: без него окно приложения разворачивается из центра экрана,
- * и запуск ощущается оторванным от нажатия.
+ * Запуск по нажатию с пружинным откликом. Границы элемента запоминаются:
+ * системе нужен прямоугольник источника, иначе окно разворачивается из центра.
  */
+@Composable
+private fun Modifier.launchable(app: App, onLongClick: (App) -> Unit): Modifier {
+    val launcher = LocalAppLauncher.current
+    val view = LocalView.current
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    return onGloballyPositioned { coordinates = it }
+        .springPress(
+            onClick = {
+                val bounds = coordinates?.boundsInWindow()?.let {
+                    Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt())
+                }
+                launcher.launch(app.key, view, bounds)
+            },
+            onLongClick = { onLongClick(app) },
+        )
+}
+
+/** Строка списка: компактная или просторная. */
 @Composable
 fun AppRow(
     app: App,
     modifier: Modifier = Modifier,
-    iconSize: androidx.compose.ui.unit.Dp = 40.dp,
+    iconSize: Dp = 40.dp,
     onLongClick: (App) -> Unit = {},
 ) {
-    val launcher = LocalAppLauncher.current
-    val view = LocalView.current
-    // remember обязателен: без него ссылка теряется при каждой рекомпозиции,
-    // и запуск изредка происходит без анимации от иконки.
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .onGloballyPositioned { coordinates = it }
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    val bounds = coordinates?.boundsInWindow()?.let {
-                        Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt())
-                    }
-                    launcher.launch(app.key, view, bounds)
-                },
-                onLongClick = { onLongClick(app) },
-            )
-            .padding(vertical = 8.dp),
+            .launchable(app, onLongClick)
+            .padding(vertical = if (iconSize < 40.dp) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -71,7 +77,79 @@ fun AppRow(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(220.dp),
+        )
+    }
+}
+
+/** Сколько приложений в одной строке списка при данном виде группы. */
+fun GroupLayout.columns(): Int = when (this) {
+    GroupLayout.GRID -> 4
+    GroupLayout.LARGE_BUTTONS -> 2
+    else -> 1
+}
+
+/** Одна строка группы в выбранном виде. */
+@Composable
+fun AppLine(apps: List<App>, layout: GroupLayout, onLongClick: (App) -> Unit) {
+    when (layout) {
+        GroupLayout.LIST_COMPACT -> AppRow(apps.first(), iconSize = 32.dp, onLongClick = onLongClick)
+        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 48.dp, onLongClick = onLongClick)
+        GroupLayout.GRID, GroupLayout.LARGE_BUTTONS -> Row(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            apps.forEach { app ->
+                if (layout == GroupLayout.GRID) {
+                    AppTile(app, onLongClick, Modifier.weight(1f))
+                } else {
+                    AppButton(app, onLongClick, Modifier.weight(1f))
+                }
+            }
+            repeat(layout.columns() - apps.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Плитка сетки: иконка и подпись под ней, как на домашнем экране iPhone. */
+@Composable
+private fun AppTile(app: App, onLongClick: (App) -> Unit, modifier: Modifier) {
+    Column(
+        modifier.launchable(app, onLongClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppIcon(key = app.key, size = 56.dp)
+        Text(
+            app.displayLabel,
+            style = IosType.caption,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+/** Крупная кнопка на подложке-материале, как плитки Пункта управления. */
+@Composable
+private fun AppButton(app: App, onLongClick: (App) -> Unit, modifier: Modifier) {
+    val ios = LocalIos.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(ios.material)
+            .launchable(app, onLongClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        AppIcon(key = app.key, size = 40.dp)
+        Text(
+            app.displayLabel,
+            style = IosType.subheadline,
+            color = ios.label,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

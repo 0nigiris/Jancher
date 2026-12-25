@@ -6,6 +6,9 @@ import io.jancher.launcher.data.AppMatcher
 import io.jancher.launcher.data.ComposedGroup
 import io.jancher.launcher.data.Settings
 import io.jancher.launcher.data.LauncherRepository
+import io.jancher.launcher.data.RuleConfig
+import io.jancher.launcher.model.GroupLayout
+import io.jancher.launcher.model.GroupSort
 import io.jancher.launcher.model.App
 import io.jancher.launcher.model.ComponentKey
 import io.jancher.launcher.model.GroupRole
@@ -27,11 +30,18 @@ data class HomeUiState(
     val loaded: Boolean = false,
     val settings: Settings = Settings(),
     val settingsOpen: Boolean = false,
+    /** null — редактор закрыт; [EDITOR_LIST] — список групп; иначе id открытой группы. */
+    val editor: Long? = null,
+    val allGroups: List<ComposedGroup> = emptyList(),
+    val allApps: List<App> = emptyList(),
 )
+
+const val EDITOR_LIST = -1L
 
 data class MenuUiState(
     val app: App? = null,
     val isFavorite: Boolean = false,
+    val groups: List<ComposedGroup> = emptyList(),
 )
 
 data class SearchUiState(
@@ -65,9 +75,46 @@ class HomeViewModel(
     private val searchQuery = MutableStateFlow<String?>(null)
     private val menuFor = MutableStateFlow<ComponentKey?>(null)
     private val settingsOpen = MutableStateFlow(false)
+    private val editor = MutableStateFlow<Long?>(null)
+
+    val editorActions = object : GroupEditorActions {
+        private fun io(block: suspend LauncherRepository.() -> Unit) {
+            viewModelScope.launch { repository.block() }
+        }
+        override fun close() { editor.value = null }
+        override fun open(groupId: Long?) { editor.value = groupId ?: EDITOR_LIST }
+        override fun create() = io { editor.value = createGroup("Новая группа") }
+        override fun move(groupId: Long, delta: Int) = io { moveGroup(groupId, delta) }
+        override fun delete(groupId: Long) = io {
+            deleteGroup(groupId)
+            editor.value = EDITOR_LIST
+        }
+        override fun rename(groupId: Long, title: String) = io { updateGroup(groupId) { it.copy(title = title) } }
+        override fun setRule(groupId: Long, rule: RuleConfig?) = io { updateGroup(groupId) { it.copy(rule = rule) } }
+        override fun setLayout(groupId: Long, layout: GroupLayout) = io { updateGroup(groupId) { it.copy(layout = layout) } }
+        override fun setSort(groupId: Long, sort: GroupSort) = io { updateGroup(groupId) { it.copy(sort = sort) } }
+        override fun setHidden(groupId: Long, hidden: Boolean) = io { updateGroup(groupId) { it.copy(hidden = hidden) } }
+        override fun setMember(groupId: Long, key: ComponentKey, include: Boolean) =
+            io { setMembership(groupId, key, include) }
+        override fun moveApp(groupId: Long, order: List<ComponentKey>, key: ComponentKey, delta: Int) =
+            io { moveApp(groupId, order, key, delta) }
+    }
+
+    fun openGroupEditor() {
+        settingsOpen.value = false
+        editor.value = EDITOR_LIST
+    }
+
+    fun setMembership(groupId: Long, key: ComponentKey, include: Boolean) {
+        viewModelScope.launch { repository.setMembership(groupId, key, include) }
+    }
+
+    fun renameApp(key: ComponentKey, label: String?) {
+        viewModelScope.launch { repository.renameApp(key, label) }
+    }
 
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.state, expandedGroupId, settingsOpen) { state, expanded, settings ->
+        combine(repository.state, expandedGroupId, settingsOpen, editor) { state, expanded, settings, editorRoute ->
             val favorites = state.groups
                 .firstOrNull { it.group.role == GroupRole.FAVORITES }
                 ?.apps
@@ -84,6 +131,9 @@ class HomeViewModel(
                 loaded = true,
                 settings = state.settings,
                 settingsOpen = settings,
+                editor = editorRoute,
+                allGroups = state.groups,
+                allApps = state.allApps,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -123,6 +173,7 @@ class HomeViewModel(
                         .firstOrNull { it.group.role == GroupRole.FAVORITES }
                         ?.apps
                         ?.any { it.key == key } == true,
+                    groups = state.groups.filter { it.group.role != GroupRole.FAVORITES },
                 )
             }
         }.stateIn(
@@ -182,6 +233,7 @@ class HomeViewModel(
         expandedGroupId.value = null
         menuFor.value = null
         settingsOpen.value = false
+        editor.value = null
     }
 
     fun toggleFavorite(key: ComponentKey) {

@@ -72,6 +72,8 @@ data class AppPrefs(
     val visibility: Visibility = Visibility.VISIBLE,
     val customLabel: String? = null,
     val archivedAt: Long? = null,
+    /** Счётчик своих запусков. Статистика системы не нужна: разрешение на неё пугает. */
+    val launchCount: Int = 0,
 )
 
 /**

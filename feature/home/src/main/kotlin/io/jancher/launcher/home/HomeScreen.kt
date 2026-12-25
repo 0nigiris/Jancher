@@ -62,8 +62,15 @@ fun HomeScreen(
     isDefaultHome: Boolean,
     versionName: String,
     updatesSupported: Boolean,
+    editorActions: GroupEditorActions,
+    onOpenGroups: () -> Unit,
+    onSetMembership: (Long, io.jancher.launcher.model.ComponentKey, Boolean) -> Unit,
+    onRenameApp: (io.jancher.launcher.model.ComponentKey, String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val favoritesLayout = state.allGroups
+        .firstOrNull { it.group.role == io.jancher.launcher.model.GroupRole.FAVORITES }
+        ?.group?.layout ?: io.jancher.launcher.model.GroupLayout.LIST_COMFORT
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var railPreview by remember { mutableStateOf<Int?>(null) }
@@ -77,7 +84,9 @@ fun HomeScreen(
             state.groups.forEach { composed ->
                 put(composed.group.id, index)
                 index++
-                if (composed.group.id == state.expandedGroupId) index += composed.apps.size
+                if (composed.group.id == state.expandedGroupId) {
+                    index += composed.apps.chunked(composed.group.layout.columns()).size
+                }
             }
         }
     }
@@ -89,6 +98,7 @@ fun HomeScreen(
             state.settingsOpen || state.expandedGroupId != null,
     ) {
         when {
+            state.editor != null -> Unit
             state.settingsOpen -> onCloseSettings()
             menuState.app != null -> onCloseMenu()
             searchState.active -> onCloseSearch()
@@ -121,8 +131,8 @@ fun HomeScreen(
             if (state.favorites.isNotEmpty()) {
                 item(key = "favorites") {
                     Column(Modifier.padding(bottom = 24.dp)) {
-                        state.favorites.forEach { app ->
-                            AppRow(app = app, onLongClick = onLongClickApp)
+                        state.favorites.chunked(favoritesLayout.columns()).forEach { row ->
+                            AppLine(row, favoritesLayout, onLongClickApp)
                         }
                     }
                 }
@@ -143,11 +153,12 @@ fun HomeScreen(
                 }
 
                 if (expanded) {
+                    val layout = composed.group.layout
                     items(
-                        items = composed.apps,
-                        key = { "app-${composed.group.id}-${it.key.asString()}" },
-                    ) { app ->
-                        AppRow(app = app, onLongClick = onLongClickApp)
+                        items = composed.apps.chunked(layout.columns()),
+                        key = { "app-${composed.group.id}-${it.first().key.asString()}" },
+                    ) { row ->
+                        AppLine(row, layout, onLongClickApp)
                     }
                 }
             }
@@ -180,7 +191,17 @@ fun HomeScreen(
                 onTrueBlackChange = onTrueBlackChange,
                 onRequestDefaultHome = onRequestDefaultHome,
                 onCheckUpdates = onCheckUpdates,
+                onOpenGroups = onOpenGroups,
                 onDismiss = onCloseSettings,
+            )
+        }
+
+        state.editor?.let { route ->
+            GroupEditor(
+                groups = state.allGroups,
+                allApps = state.allApps,
+                openGroupId = route.takeIf { it != EDITOR_LIST },
+                actions = editorActions,
             )
         }
 
@@ -188,6 +209,9 @@ fun HomeScreen(
             AppMenu(
                 app = app,
                 isFavorite = menuState.isFavorite,
+                groups = menuState.groups,
+                onSetMembership = { id, include -> onSetMembership(id, app.key, include) },
+                onRename = { onRenameApp(app.key, it) },
                 onToggleFavorite = onToggleFavorite,
                 onOpenAppInfo = onOpenAppInfo,
                 onDismiss = onCloseMenu,

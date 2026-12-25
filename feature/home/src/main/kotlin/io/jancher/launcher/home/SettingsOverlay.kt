@@ -37,6 +37,7 @@ fun SettingsOverlay(
     onTrueBlackChange: (Boolean) -> Unit,
     onRequestDefaultHome: () -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenGroups: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,6 +73,12 @@ fun SettingsOverlay(
                     onClick = onRequestDefaultHome,
                 )
             }
+
+            SettingRow(
+                title = "Группы",
+                subtitle = "Создать, переименовать, правила, вид, порядок",
+                onClick = onOpenGroups,
+            )
 
             ToggleRow(
                 title = "Чёрный фон",

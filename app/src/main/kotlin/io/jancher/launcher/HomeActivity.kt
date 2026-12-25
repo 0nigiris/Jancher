@@ -85,6 +85,10 @@ class HomeActivity : ComponentActivity() {
                         isDefaultHome = isDefaultHome(),
                         versionName = BuildConfig.VERSION_NAME,
                         updatesSupported = container.updates.supported,
+                        editorActions = viewModel.editorActions,
+                        onOpenGroups = viewModel::openGroupEditor,
+                        onSetMembership = viewModel::setMembership,
+                        onRenameApp = viewModel::renameApp,
                     )
                 }
             }

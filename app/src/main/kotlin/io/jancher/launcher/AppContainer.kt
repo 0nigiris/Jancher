@@ -49,6 +49,10 @@ class AppContainer(context: Context) {
         store = configStore,
     )
 
+    init {
+        appLauncher.onLaunched = { key -> scope.launch { repository.recordLaunch(key) } }
+    }
+
     /**
      * Принудительная проверка из настроек: интервал здесь не применяется,
      * иначе кнопка выглядела бы сломанной.

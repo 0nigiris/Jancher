@@ -5,6 +5,7 @@ import io.jancher.launcher.model.ComponentKey
 import io.jancher.launcher.model.Group
 import io.jancher.launcher.model.GroupMember
 import io.jancher.launcher.model.GroupRole
+import io.jancher.launcher.model.GroupSort
 import io.jancher.launcher.model.MemberKind
 import io.jancher.launcher.model.Visibility
 import io.jancher.launcher.platform.InstalledAppsSource
@@ -80,6 +81,107 @@ class LauncherRepository(
         }
     }
 
+    suspend fun recordLaunch(key: ComponentKey) {
+        store.update { config ->
+            val id = key.asString()
+            val pref = config.appPrefs[id] ?: AppPrefs()
+            config.copy(appPrefs = config.appPrefs + (id to pref.copy(launchCount = pref.launchCount + 1)))
+        }
+    }
+
+    suspend fun renameApp(key: ComponentKey, label: String?) {
+        store.update { config ->
+            val id = key.asString()
+            val pref = config.appPrefs[id] ?: AppPrefs()
+            config.copy(appPrefs = config.appPrefs + (id to pref.copy(customLabel = label?.trim()?.ifEmpty { null })))
+        }
+    }
+
+    suspend fun updateGroup(id: Long, transform: (GroupConfig) -> GroupConfig) {
+        store.update { config ->
+            config.copy(groups = config.groups.map { if (it.id == id) transform(it) else it })
+        }
+    }
+
+    /** Новая группа встаёт перед «Прочим», чтобы страховочная группа оставалась последней. */
+    suspend fun createGroup(title: String): Long {
+        var created = 0L
+        store.update { config ->
+            created = config.nextGroupId
+            val sorted = config.groups.sortedBy { it.position }
+            val tail = sorted.indexOfFirst { it.rule == RuleConfig.Unassigned }.takeIf { it >= 0 } ?: sorted.size
+            val group = GroupConfig(id = created, title = title, position = 0, sort = GroupSort.MANUAL)
+            val reordered = sorted.toMutableList().apply { add(tail, group) }
+            config.copy(
+                groups = reordered.mapIndexed { i, g -> g.copy(position = i) },
+                nextGroupId = created + 1,
+            )
+        }
+        return created
+    }
+
+    suspend fun deleteGroup(id: Long) {
+        store.update { config ->
+            config.copy(
+                groups = config.groups.filter { it.id != id || it.role == GroupRole.FAVORITES },
+                members = config.members.filter { it.groupId != id },
+            )
+        }
+    }
+
+    suspend fun moveGroup(id: Long, delta: Int) {
+        store.update { config ->
+            val sorted = config.groups.sortedBy { it.position }.toMutableList()
+            val from = sorted.indexOfFirst { it.id == id }
+            val to = from + delta
+            if (from < 0 || to !in sorted.indices) return@update config
+            sorted.add(to, sorted.removeAt(from))
+            config.copy(groups = sorted.mapIndexed { i, g -> g.copy(position = i) })
+        }
+    }
+
+    /**
+     * Ручное решение «в группе / не в группе». Прежняя правка по этой паре стирается:
+     * решение одно, последнее. Включение — PINNED даже если правило и так выбирает
+     * приложение: тогда оно переживёт смену правила.
+     */
+    suspend fun setMembership(groupId: Long, key: ComponentKey, include: Boolean) {
+        store.update { config ->
+            val id = key.asString()
+            val rest = config.members.filterNot { it.groupId == groupId && it.key == id }
+            val position = (rest.filter { it.groupId == groupId }.maxOfOrNull { it.position } ?: -1) + 1
+            config.copy(
+                members = rest + MemberConfig(
+                    groupId = groupId,
+                    key = id,
+                    kind = if (include) MemberKind.PINNED else MemberKind.EXCLUDED,
+                    position = position,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Ручной порядок: текущий порядок группы записывается целиком, затем элемент
+     * сдвигается. Так «вверх/вниз» работает и для приложений, пришедших по правилу.
+     */
+    suspend fun moveApp(groupId: Long, order: List<ComponentKey>, key: ComponentKey, delta: Int) {
+        val list = order.toMutableList()
+        val from = list.indexOf(key)
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        store.update { config ->
+            val ids = list.map { it.asString() }.toSet()
+            val kept = config.members.filterNot { it.groupId == groupId && it.key in ids }
+            config.copy(
+                members = kept + list.mapIndexed { i, k ->
+                    MemberConfig(groupId, k.asString(), MemberKind.PINNED, i)
+                },
+            )
+        }
+    }
+
     private fun LauncherConfig.ensureInitialised(): LauncherConfig =
         if (groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else this
 
@@ -94,6 +196,7 @@ class LauncherRepository(
                 categoryHint = raw.categoryHint,
                 firstInstallTime = raw.firstInstallTime,
                 isSystem = raw.isSystem,
+                launchCount = pref?.launchCount ?: 0,
             )
         }
 

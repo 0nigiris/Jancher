@@ -41,6 +41,7 @@ fun JancherTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = JancherTypography,
-        content = content,
-    )
+    ) {
+        ProvideIos(dark = darkTheme, trueBlack = trueBlack, content = content)
+    }
 }
