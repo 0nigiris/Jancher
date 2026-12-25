@@ -1,9 +1,9 @@
 {
-  "versionCode": 4,
-  "versionName": "0.3.1",
-  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.3.1/jancher-0.3.1.apk",
-  "sha256": "feaaed081144d3e0232db673d331e89eb79c4274878cbf08274cf216d23488b9",
-  "sizeBytes": 2507221,
-  "notes": "Экран настроек: чёрный фон, проверка обновлений, лаунчер по умолчанию",
+  "versionCode": 5,
+  "versionName": "0.4.0",
+  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.4.0/jancher-0.4.0.apk",
+  "sha256": "422f6d04c3a5763c03db75cdaee2aeb40319255a647329d3ac755872d6158a66",
+  "sizeBytes": 2572757,
+  "notes": "Редактор групп, новое меню приложения, первые экраны в стиле iOS",
   "minVersionCode": 1
 }
