@@ -1,7 +1,18 @@
 package io.jancher.launcher.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,25 +82,19 @@ fun HomeScreen(
     val favoritesLayout = state.allGroups
         .firstOrNull { it.group.role == io.jancher.launcher.model.GroupRole.FAVORITES }
         ?.group?.layout ?: io.jancher.launcher.model.GroupLayout.LIST_COMFORT
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var railPreview by remember { mutableStateOf<Int?>(null) }
 
-    // Позиции заголовков групп в списке: рельсу нужно знать, куда прокручивать
-    // после раскрытия. Пересчитывается только при изменении состава.
-    val headerIndices = remember(state.groups, state.expandedGroupId, state.favorites.isEmpty()) {
-        buildMap {
-            // Часы есть всегда, блок избранного — только когда он не пуст.
-            var index = if (state.favorites.isEmpty()) 1 else 2
-            state.groups.forEach { composed ->
-                put(composed.group.id, index)
-                index++
-                if (composed.group.id == state.expandedGroupId) {
-                    index += composed.apps.chunked(composed.group.layout.columns()).size
-                }
-            }
-        }
+    // Рельс: звезда (избранное), затем только непустые группы — «#» и буквы.
+    val railGroups = remember(state.groups) {
+        state.groups.filter { it.apps.isNotEmpty() && it.group.showOnRail }
     }
+    fun groupAt(index: Int): ComposedGroup? = if (index == 0) null else railGroups.getOrNull(index - 1)
+
+    // Пока палец на рельсе, показывается группа под пальцем; потом — открытая.
+    val shown: ComposedGroup? = railPreview?.let { groupAt(it) }
+        ?: if (railPreview == null) state.groups.firstOrNull { it.group.id == state.expandedGroupId } else null
+    val dim by animateFloatAsState(if (shown != null) 0.32f else 0f, tween(220), label = "dim")
+    val topGap = (LocalConfiguration.current.screenHeightDp * 0.17f).dp
 
     // Для лаунчера «назад» — это не выход, а возврат к исходному состоянию
     // главного экрана. Выходить некуда: это и есть корень системы.
@@ -114,72 +119,53 @@ fun HomeScreen(
             // стоит на контейнере под списком, поэтому строки приложений
             // забирают своё долгое нажатие раньше и меню не конфликтует.
             .pointerInput(Unit) {
-                detectTapGestures(onLongPress = { onOpenSettings() })
+                detectTapGestures(
+                    onTap = { if (state.expandedGroupId != null) onExpandGroup(null) },
+                    onLongPress = { onOpenSettings() },
+                )
             },
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding(),
-            contentPadding = PaddingValues(start = 24.dp, end = 48.dp, bottom = 48.dp),
-        ) {
-            item(key = "clock") {
-                Clock(Modifier.padding(top = 32.dp, bottom = 24.dp))
-            }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
 
-            if (state.favorites.isNotEmpty()) {
-                item(key = "favorites") {
-                    Column(Modifier.padding(bottom = 24.dp)) {
-                        state.favorites.chunked(favoritesLayout.columns()).forEach { row ->
-                            AppLine(row, favoritesLayout, onLongClickApp)
-                        }
+        AnimatedContent(
+            targetState = shown,
+            contentKey = { it?.group?.id },
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) },
+            label = "home",
+        ) { group ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().systemBarsPadding(),
+                contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
+            ) {
+                if (group == null) {
+                    item(key = "clock") { Clock(Modifier.padding(bottom = 20.dp)) }
+                    items(state.favorites.chunked(favoritesLayout.columns()), key = { "f-" + it.first().key.asString() }) { row ->
+                        AppLine(row, favoritesLayout, onLongClickApp)
                     }
-                }
-            }
-
-            state.groups.forEach { composed ->
-                val expanded = composed.group.id == state.expandedGroupId
-
-                // Липкий заголовок: при прокрутке раскрытой группы видно,
-                // где ты находишься, — без этого длинный список теряет контекст.
-                stickyHeader(key = "group-${composed.group.id}") {
-                    GroupHeader(
-                        title = composed.group.title,
-                        count = composed.apps.size,
-                        expanded = expanded,
-                        onClick = { onToggleGroup(composed.group.id) },
-                    )
-                }
-
-                if (expanded) {
-                    val layout = composed.group.layout
-                    items(
-                        items = composed.apps.chunked(layout.columns()),
-                        key = { "app-${composed.group.id}-${it.first().key.asString()}" },
-                    ) { row ->
-                        AppLine(row, layout, onLongClickApp)
+                } else {
+                    item(key = "title") {
+                        Text(
+                            text = group.group.title,
+                            style = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium,
+                                shadow = Shadow(Color(0x99000000), blurRadius = 6f)),
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                    items(group.apps.chunked(group.group.layout.columns()), key = { "a-" + it.first().key.asString() }) { row ->
+                        AppLine(row, group.group.layout, onLongClickApp)
                     }
                 }
             }
         }
 
         GroupRail(
-            labels = state.groups.map { it.group.title },
+            labels = listOf("☆") + railGroups.map { it.group.title },
             onPreview = { railPreview = it },
-            onCommit = { index ->
-                val group = state.groups.getOrNull(index) ?: return@GroupRail
-                onExpandGroup(group.group.id)
-                scope.launch {
-                    // Прокрутка происходит после раскрытия, а не во время
-                    // ведения: список должен переставиться ровно один раз.
-                    listState.animateScrollToItem(headerIndices[group.group.id] ?: 0)
-                }
-            },
+            onCommit = { index -> onExpandGroup(groupAt(index)?.group?.id) },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .systemBarsPadding()
-                .padding(end = RAIL_EDGE_INSET),
+                .padding(top = topGap / 2, end = RAIL_EDGE_INSET),
         )
 
         if (state.settingsOpen) {
@@ -237,58 +223,8 @@ fun HomeScreen(
             )
         }
 
-        railPreview?.let { index ->
-            state.groups.getOrNull(index)?.let { composed ->
-                RailPreviewPill(
-                    label = composed.group.title,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(end = 48.dp),
-                )
-            }
-        }
     }
 }
-
-@Composable
-private fun GroupHeader(
-    title: String,
-    count: Int,
-    expanded: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            // Фон нужен только раскрытому заголовку: под ним прокручиваются
-            // строки приложений, и без подложки текст ложится на текст.
-            // Схлопнутым он не нужен — они просто вытесняют друг друга.
-            .then(
-                if (expanded) {
-                    Modifier.background(
-                        MaterialTheme.colorScheme.background.copy(alpha = STICKY_HEADER_ALPHA),
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(vertical = 10.dp),
-    ) {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (expanded) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-}
-
-/** Раскрытому заголовку нужна подложка, но не глухая: обои должны просвечивать. */
-private const val STICKY_HEADER_ALPHA = 0.92f
 
 /**
  * Рельс отодвинут от края: последние ~20dp экрана принадлежат системному

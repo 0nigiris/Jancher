@@ -50,7 +50,7 @@ class LauncherRepository(
      */
     suspend fun initialiseIfEmpty() {
         store.update { current ->
-            if (current.groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else current
+            if (current.groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else DefaultConfig.migrate(current)
         }
     }
 
@@ -183,7 +183,7 @@ class LauncherRepository(
     }
 
     private fun LauncherConfig.ensureInitialised(): LauncherConfig =
-        if (groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else this
+        if (groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else DefaultConfig.migrate(this)
 
     private fun List<LauncherApp>.toApps(prefs: Map<String, AppPrefs>): List<App> =
         map { raw ->

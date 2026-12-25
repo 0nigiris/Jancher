@@ -6,11 +6,11 @@ import io.jancher.launcher.model.GroupSort
 import java.util.Locale
 
 /**
- * Конфигурация первого запуска.
+ * Конфигурация первого запуска, как в Ниагаре: избранное, «#» для всего,
+ * что не начинается с буквы, и отдельная группа на каждую букву.
  *
- * Алфавитные диапазоны строятся по алфавиту локали устройства: жёстко зашитое
- * A–Z на русском телефоне отправляет весь список в «Прочее». Порядок групп —
- * латиница, затем алфавит локали, затем «Прочее».
+ * Буквы берутся из алфавита локали: на русском телефоне латиница и кириллица.
+ * Пустые буквы на рельсе не показываются, так что лишних групп не видно.
  */
 object DefaultConfig {
 
@@ -18,52 +18,48 @@ object DefaultConfig {
     private const val CYRILLIC = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
 
     fun create(locale: Locale = Locale.getDefault()): LauncherConfig {
-        var id = 1L
-        var position = 0
-        val groups = mutableListOf<GroupConfig>()
-
-        groups += GroupConfig(
-            id = id++,
+        val favorites = GroupConfig(
+            id = 1L,
             title = "Избранное",
-            position = position++,
+            position = 0,
             role = GroupRole.FAVORITES,
             layout = GroupLayout.LIST_COMFORT,
             sort = GroupSort.MANUAL,
             rule = null,
         )
-
-        val alphabets = buildList {
-            add(LATIN)
-            if (locale.language == "ru") add(CYRILLIC)
-        }
-
-        for (alphabet in alphabets) {
-            for (range in alphabet.chunkedRanges(RANGE_SIZE)) {
-                groups += GroupConfig(
-                    id = id++,
-                    title = if (range.first == range.last) {
-                        range.first.toString()
-                    } else {
-                        "${range.first}–${range.last}"
-                    },
-                    position = position++,
-                    rule = RuleConfig.Alpha(range.first, range.last),
-                )
-            }
-        }
-
-        groups += GroupConfig(
-            id = id++,
-            title = "Прочее",
-            position = position++,
-            rule = RuleConfig.Unassigned,
-        )
-
-        return LauncherConfig(groups = groups, nextGroupId = id)
+        val rest = letterGroups(locale, firstId = 2L, firstPosition = 1)
+        return LauncherConfig(groups = listOf(favorites) + rest, nextGroupId = 2L + rest.size)
     }
 
-    private const val RANGE_SIZE = 4
+    /** «#» и по группе на букву. */
+    private fun letterGroups(locale: Locale, firstId: Long, firstPosition: Int): List<GroupConfig> {
+        var id = firstId
+        var position = firstPosition
+        val letters = LATIN + if (locale.language == "ru") CYRILLIC else ""
+        return buildList {
+            add(GroupConfig(id++, "#", position++, layout = GroupLayout.LIST_COMFORT, rule = RuleConfig.Unassigned))
+            letters.forEach { c ->
+                add(GroupConfig(id++, c.toString(), position++, layout = GroupLayout.LIST_COMFORT, rule = RuleConfig.Alpha(c, c)))
+            }
+        }
+    }
 
-    private fun String.chunkedRanges(size: Int): List<CharRange> =
-        chunked(size).map { it.first()..it.last() }
+    /**
+     * Версия 1 делила алфавит на диапазоны по четыре буквы. Версия 2 — по букве.
+     * Избранное и группы, созданные руками, остаются как были и встают перед «#».
+     */
+    fun migrate(config: LauncherConfig, locale: Locale = Locale.getDefault()): LauncherConfig {
+        if (config.groups.isEmpty() || config.version >= LauncherConfig.CURRENT_VERSION) return config
+        val generated: (GroupConfig) -> Boolean = { it.rule is RuleConfig.Alpha || it.rule == RuleConfig.Unassigned }
+        val kept = config.groups.filterNot(generated).sortedBy { it.position }
+            .mapIndexed { i, g -> g.copy(position = i) }
+        val keptIds = kept.map { it.id }.toSet()
+        val letters = letterGroups(locale, firstId = config.nextGroupId, firstPosition = kept.size)
+        return config.copy(
+            version = LauncherConfig.CURRENT_VERSION,
+            groups = kept + letters,
+            members = config.members.filter { it.groupId in keptIds },
+            nextGroupId = config.nextGroupId + letters.size,
+        )
+    }
 }
