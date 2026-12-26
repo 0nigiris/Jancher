@@ -8,11 +8,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import android.os.SystemClock
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import io.jancher.launcher.designsystem.WallpaperType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +95,7 @@ fun HomeScreen(
     // Пока палец на рельсе, показывается группа под пальцем; потом — открытая.
     val shown: ComposedGroup? = railPreview?.let { groupAt(it) }
         ?: if (railPreview == null) state.groups.firstOrNull { it.group.id == state.expandedGroupId } else null
-    val dim by animateFloatAsState(if (shown != null) 0.32f else 0f, tween(220), label = "dim")
+    val dim by animateFloatAsState(if (shown != null) 0.38f else 0f, tween(260), label = "dim")
     val topGap = (LocalConfiguration.current.screenHeightDp * 0.17f).dp
 
     // Для лаунчера «назад» — это не выход, а возврат к исходному состоянию
@@ -130,29 +132,32 @@ fun HomeScreen(
         AnimatedContent(
             targetState = shown,
             contentKey = { it?.group?.id },
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) },
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.85f, stiffness = 420f), initialScale = 0.97f))
+                    .togetherWith(fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 1.02f))
+            },
             label = "home",
         ) { group ->
+            val bornAt = remember { SystemClock.uptimeMillis() }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().systemBarsPadding(),
                 contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
             ) {
                 if (group == null) {
-                    item(key = "clock") { Clock(Modifier.padding(bottom = 20.dp)) }
-                    items(state.favorites.chunked(favoritesLayout.columns()), key = { "f-" + it.first().key.asString() }) { row ->
-                        AppLine(row, favoritesLayout, onLongClickApp)
+                    item(key = "clock") { Clock(Modifier.padding(bottom = 28.dp).staggerIn(0, bornAt)) }
+                    itemsIndexed(state.favorites.chunked(favoritesLayout.columns()), key = { _, r -> "f-" + r.first().key.asString() }) { i, row ->
+                        Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, favoritesLayout, onLongClickApp) }
                     }
                 } else {
                     item(key = "title") {
                         Text(
                             text = group.group.title,
-                            style = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium,
-                                shadow = Shadow(Color(0x99000000), blurRadius = 6f)),
-                            modifier = Modifier.padding(bottom = 12.dp),
+                            style = WallpaperType.letter,
+                            modifier = Modifier.padding(bottom = 16.dp).staggerIn(0, bornAt),
                         )
                     }
-                    items(group.apps.chunked(group.group.layout.columns()), key = { "a-" + it.first().key.asString() }) { row ->
-                        AppLine(row, group.group.layout, onLongClickApp)
+                    itemsIndexed(group.apps.chunked(group.group.layout.columns()), key = { _, r -> "a-" + r.first().key.asString() }) { i, row ->
+                        Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, group.group.layout, onLongClickApp) }
                     }
                 }
             }

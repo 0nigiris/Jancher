@@ -27,8 +27,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import io.jancher.launcher.designsystem.IosType
 import io.jancher.launcher.designsystem.LocalIos
+import io.jancher.launcher.designsystem.WallpaperType
 import io.jancher.launcher.designsystem.springPress
 import io.jancher.launcher.model.App
 import io.jancher.launcher.model.GroupLayout
@@ -66,15 +74,14 @@ fun AppRow(
         modifier = modifier
             .fillMaxWidth()
             .launchable(app, onLongClick)
-            .padding(vertical = if (iconSize < 40.dp) 6.dp else 8.dp),
+            .padding(vertical = if (iconSize < 40.dp) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (iconSize < 40.dp) 14.dp else 16.dp),
     ) {
         AppIcon(key = app.key, size = iconSize)
         Text(
             text = app.displayLabel,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = if (iconSize < 40.dp) WallpaperType.appSmall else WallpaperType.app,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -93,7 +100,7 @@ fun GroupLayout.columns(): Int = when (this) {
 fun AppLine(apps: List<App>, layout: GroupLayout, onLongClick: (App) -> Unit) {
     when (layout) {
         GroupLayout.LIST_COMPACT -> AppRow(apps.first(), iconSize = 32.dp, onLongClick = onLongClick)
-        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 48.dp, onLongClick = onLongClick)
+        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 46.dp, onLongClick = onLongClick)
         GroupLayout.GRID, GroupLayout.LARGE_BUTTONS -> Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -120,8 +127,7 @@ private fun AppTile(app: App, onLongClick: (App) -> Unit, modifier: Modifier) {
         AppIcon(key = app.key, size = 56.dp)
         Text(
             app.displayLabel,
-            style = IosType.caption,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = WallpaperType.appSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -151,5 +157,30 @@ private fun AppButton(app: App, onLongClick: (App) -> Unit, modifier: Modifier) 
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Появление строк лесенкой: каждая следующая чуть позже, снизу вверх, на пружине.
+ * Только для строк, родившихся вместе с экраном ([bornAt]): при прокрутке
+ * длинного списка новые строки не должны каждый раз «выпрыгивать».
+ */
+@Composable
+fun Modifier.staggerIn(index: Int, bornAt: Long): Modifier {
+    val fresh = SystemClock.uptimeMillis() - bornAt < 400
+    val progress = remember { Animatable(if (fresh) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (progress.value < 1f) {
+            delay(index.coerceAtMost(10) * 22L)
+            progress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 380f))
+        }
+    }
+    return graphicsLayer {
+        val p = progress.value
+        alpha = p.coerceIn(0f, 1f)
+        translationY = (1f - p) * 28.dp.toPx()
+        val s = 0.96f + 0.04f * p
+        scaleX = s; scaleY = s
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
     }
 }

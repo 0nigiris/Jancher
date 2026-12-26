@@ -4,6 +4,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import io.jancher.launcher.designsystem.InterDisplay
+import io.jancher.launcher.designsystem.WallpaperType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,13 +19,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,6 +66,8 @@ fun GroupRail(
     var touching by remember { mutableStateOf(false) }
     var fingerY by remember { mutableFloatStateOf(0f) }
     var active by remember { mutableStateOf<Int?>(null) }
+    var downCount by remember { mutableIntStateOf(0) }
+    var bubbleDown by remember { mutableIntStateOf(0) }
     // Дуга вырастает и опадает пружиной, а не появляется рывком.
     val strength by animateFloatAsState(
         targetValue = if (touching) 1f else 0f,
@@ -88,6 +95,7 @@ fun GroupRail(
                             val down = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: continue
                             var current = indexAt(down.position.y)
                             fingerY = down.position.y
+                            downCount++
                             touching = true
                             active = current
                             onPreview(current)
@@ -117,59 +125,78 @@ fun GroupRail(
                 },
         )
 
+        // Кружок догоняет палец пружиной: так он плывёт, а не дёргается по пикселям.
+        // При новом касании кружок встаёт под палец сразу, а не летит со старого места.
+        val bubble = remember { Animatable(0f) }
+        LaunchedEffect(fingerY, downCount) {
+            if (bubble.value == 0f || downCount != bubbleDown) {
+                bubbleDown = downCount
+                bubble.snapTo(fingerY)
+            } else {
+                bubble.animateTo(fingerY, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessHigh))
+            }
+        }
+        val bubbleY = bubble.value
+
         labels.forEachIndexed { index, label ->
             val center = top + itemPx * (index + 0.5f)
             val t = abs(center - fingerY) / radius
-            val bump = if (t < 1f) (1f + cos(PI.toFloat() * t)) / 2f else 0f
+            val bump = (if (t < 1f) (1f + cos(PI.toFloat() * t)) / 2f else 0f) * strength
+            val isActive = index == active
             Box(
                 Modifier
-                    .offset { IntOffset((-shiftPx * bump * strength).roundToInt(), (top + itemPx * index).roundToInt()) }
+                    .offset { IntOffset((-shiftPx * bump).roundToInt(), (top + itemPx * index).roundToInt()) }
                     .width(RAIL_WIDTH)
-                    .height(itemDp),
+                    .height(itemDp)
+                    .graphicsLayer {
+                        val scale = 1f + 0.55f * bump + if (isActive) 0.25f else 0f
+                        scaleX = scale; scaleY = scale
+                        alpha = 0.72f + 0.28f * maxOf(bump, if (isActive) 1f else 0f)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label.take(1),
-                    style = railStyle.copy(
-                        fontWeight = if (index == active) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
+                    style = WallpaperType.rail.copy(fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold),
                     textAlign = TextAlign.Center,
                 )
             }
         }
 
-        // Кружок с буквой слева от дуги, на высоте пальца.
         val bubblePx = with(density) { BUBBLE.toPx() }
+        val gapPx = with(density) { 14.dp.toPx() }
         Box(
             Modifier
                 .offset {
                     IntOffset(
-                        (-shiftPx - bubblePx - with(density) { 16.dp.toPx() }).roundToInt(),
-                        (fingerY - bubblePx / 2).roundToInt(),
+                        (-shiftPx - bubblePx - gapPx).roundToInt(),
+                        (bubbleY - bubblePx / 2).roundToInt(),
                     )
                 }
                 .size(BUBBLE)
-                .graphicsLayer { alpha = strength; scaleX = 0.6f + 0.4f * strength; scaleY = scaleX }
-                .background(Color(0xE6393939), CircleShape),
+                .graphicsLayer {
+                    alpha = strength.coerceIn(0f, 1f)
+                    val s = 0.5f + 0.5f * strength
+                    scaleX = s; scaleY = s
+                    shadowElevation = 18f * strength
+                    shape = CircleShape
+                    clip = true
+                }
+                .background(Color(0xF22C2C2E))
+                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = active?.let { labels[it] }?.take(1) ?: "",
-                style = TextStyle(color = Color(0xFFBDBDBD), fontSize = 30.sp, fontWeight = FontWeight.Normal),
+                style = TextStyle(fontFamily = InterDisplay, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold),
             )
         }
     }
 }
 
-private val railStyle = TextStyle(
-    color = Color.White,
-    fontSize = 16.sp,
-    shadow = Shadow(Color(0x99000000), blurRadius = 6f),
-)
-
 private val RAIL_WIDTH = 28.dp
-private val ITEM_MAX = 24.dp
-private val ARC_SHIFT = 84.dp
-private val BUBBLE = 56.dp
+private val ITEM_MAX = 22.dp
+private val ARC_SHIFT = 76.dp
+private val BUBBLE = 64.dp
 /** Сколько букв в каждую сторону от пальца участвует в дуге. */
 private const val ARC_SPAN_ITEMS = 9f

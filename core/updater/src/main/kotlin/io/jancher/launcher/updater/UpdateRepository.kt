@@ -33,7 +33,9 @@ class UpdateRepository(
 
     private val checker = UpdateChecker(manifestUrl)
     private val downloader = UpdateDownloader(File(context.cacheDir, "updates").apply { mkdirs() })
-    private val installer = UpdateInstaller(context)
+    private val installer = UpdateInstaller(context) { blocked ->
+        _state.value = UpdateState.Failed(if (blocked) UpdateError.BLOCKED else UpdateError.INSTALL_FAILED)
+    }
 
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 

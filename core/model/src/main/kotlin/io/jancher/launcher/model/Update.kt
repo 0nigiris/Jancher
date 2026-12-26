@@ -46,6 +46,9 @@ enum class UpdateError {
     CHECKSUM,
 
     INSTALL_FAILED,
+
+    /** Установку запретила система, например Samsung Auto Blocker. */
+    BLOCKED,
 }
 
 /** Абстракция, чтобы главный экран не знал, есть ли в этой сборке обновления вообще. */
