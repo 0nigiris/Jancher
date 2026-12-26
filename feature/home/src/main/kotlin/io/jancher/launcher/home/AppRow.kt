@@ -74,7 +74,7 @@ fun AppRow(
         modifier = modifier
             .fillMaxWidth()
             .launchable(app, onLongClick)
-            .padding(vertical = if (iconSize < 40.dp) 5.dp else 7.dp),
+            .padding(vertical = if (iconSize < 40.dp) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (iconSize < 40.dp) 14.dp else 16.dp),
     ) {
@@ -100,7 +100,7 @@ fun GroupLayout.columns(): Int = when (this) {
 fun AppLine(apps: List<App>, layout: GroupLayout, onLongClick: (App) -> Unit) {
     when (layout) {
         GroupLayout.LIST_COMPACT -> AppRow(apps.first(), iconSize = 32.dp, onLongClick = onLongClick)
-        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 46.dp, onLongClick = onLongClick)
+        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 40.dp, onLongClick = onLongClick)
         GroupLayout.GRID, GroupLayout.LARGE_BUTTONS -> Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -46,7 +46,14 @@ import androidx.compose.ui.unit.dp
 import io.jancher.launcher.data.ComposedGroup
 import io.jancher.launcher.model.App
 import io.jancher.launcher.model.UpdateState
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -92,12 +99,28 @@ fun HomeScreen(
     }
     fun groupAt(index: Int): ComposedGroup? = if (index == 0) null else railGroups.getOrNull(index - 1)
 
-    // Пока палец на рельсе, показывается группа под пальцем; потом — открытая.
-    val shown: ComposedGroup? = railPreview?.let { groupAt(it) }
-        ?: if (railPreview == null) state.groups.firstOrNull { it.group.id == state.expandedGroupId } else null
-    val dim by animateFloatAsState(if (shown != null) 0.38f else 0f, tween(260), label = "dim")
-    val topGap = (LocalConfiguration.current.screenHeightDp * 0.17f).dp
+    // Пока палец на рельсе, в фокусе группа под пальцем; потом — открытая.
+    // Звезда (индекс 0) возвращает к часам и избранному.
+    val focusId: Long? = railPreview?.let { groupAt(it)?.group?.id }
+    val openId = state.expandedGroupId?.takeIf { id -> railGroups.any { it.group.id == id } }
+    val lettersMode = if (railPreview != null) railPreview != 0 else openId != null
+    val targetId = focusId ?: openId
+    val dim by animateFloatAsState(if (lettersMode) 0.42f else 0f, tween(240), label = "dim")
+    val screenH = LocalConfiguration.current.screenHeightDp
+    val topGap = (screenH * 0.17f).dp
 
+    // Все буквы — один сплошной список: при ведении по рельсу он только
+    // прокручивается к нужной букве, соседние видны выше и ниже.
+    val lines = remember(railGroups) { buildLetterLines(railGroups) }
+    val headerIndex = remember(lines) {
+        lines.withIndex().filter { it.value is LetterLine.Header }
+            .associate { (it.value as LetterLine.Header).group.group.id to it.index }
+    }
+    var pickY by remember { mutableStateOf<Float?>(null) }
+    var pickedKey by remember { mutableStateOf<String?>(null) }
+    val haptics = rememberHaptics()
+    val launcher = LocalAppLauncher.current
+    val view = LocalView.current
     // Для лаунчера «назад» — это не выход, а возврат к исходному состоянию
     // главного экрана. Выходить некуда: это и есть корень системы.
     BackHandler(
@@ -130,34 +153,86 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
 
         AnimatedContent(
-            targetState = shown,
-            contentKey = { it?.group?.id },
+            targetState = lettersMode,
             transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.85f, stiffness = 420f), initialScale = 0.97f))
-                    .togetherWith(fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 1.02f))
+                (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.85f, stiffness = 520f), initialScale = 0.98f))
+                    .togetherWith(fadeOut(tween(90)))
             },
             label = "home",
-        ) { group ->
-            val bornAt = remember { SystemClock.uptimeMillis() }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().systemBarsPadding(),
-                contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
-            ) {
-                if (group == null) {
+        ) { letters ->
+            if (!letters) {
+                val bornAt = remember { SystemClock.uptimeMillis() }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().systemBarsPadding(),
+                    contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
+                ) {
                     item(key = "clock") { Clock(Modifier.padding(bottom = 28.dp).staggerIn(0, bornAt)) }
                     itemsIndexed(state.favorites.chunked(favoritesLayout.columns()), key = { _, r -> "f-" + r.first().key.asString() }) { i, row ->
                         Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, favoritesLayout, onLongClickApp) }
                     }
-                } else {
-                    item(key = "title") {
-                        Text(
-                            text = group.group.title,
-                            style = WallpaperType.letter,
-                            modifier = Modifier.padding(bottom = 16.dp).staggerIn(0, bornAt),
-                        )
+                }
+            } else {
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = headerIndex[targetId] ?: 0)
+                var listTop by remember { mutableFloatStateOf(0f) }
+                LaunchedEffect(targetId) {
+                    headerIndex[targetId]?.let { listState.animateScrollToItem(it) }
+                }
+                // Палец ушёл с рельса на список: подсвечивается строка под ним.
+                LaunchedEffect(pickY) {
+                    val y = pickY
+                    val key = if (y == null) null else {
+                        val local = y - listTop - listState.layoutInfo.beforeContentPadding
+                        listState.layoutInfo.visibleItemsInfo
+                            .firstOrNull { local >= it.offset && local < it.offset + it.size }
+                            ?.key as? String
+                    }?.takeIf { it.startsWith("a-") }
+                    if (key != pickedKey) {
+                        pickedKey = key
+                        if (key != null) haptics.tick()
                     }
-                    itemsIndexed(group.apps.chunked(group.group.layout.columns()), key = { _, r -> "a-" + r.first().key.asString() }) { i, row ->
-                        Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, group.group.layout, onLongClickApp) }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .onGloballyPositioned { listTop = it.positionInRoot().y },
+                    contentPadding = PaddingValues(
+                        start = 24.dp, end = 72.dp,
+                        top = (screenH * 0.26f).dp, bottom = (screenH * 0.62f).dp,
+                    ),
+                ) {
+                    items(lines, key = { it.key }) { line ->
+                        val gid = line.group.group.id
+                        val alpha by animateFloatAsState(
+                            if (focusId == null || focusId == gid) 1f else 0.28f,
+                            spring(stiffness = 900f), label = "focus",
+                        )
+                        when (line) {
+                            is LetterLine.Header -> Text(
+                                text = line.group.group.title,
+                                style = WallpaperType.letter,
+                                modifier = Modifier
+                                    .padding(top = 18.dp, bottom = 4.dp)
+                                    .graphicsLayer { this.alpha = alpha },
+                            )
+                            is LetterLine.Apps -> {
+                                val picked = line.key == pickedKey
+                                val lift by animateFloatAsState(if (picked) 1f else 0f, spring(0.7f, 700f), label = "pick")
+                                Box(
+                                    Modifier
+                                        .graphicsLayer {
+                                            this.alpha = alpha
+                                            val s = 1f + 0.05f * lift
+                                            scaleX = s; scaleY = s
+                                            transformOrigin = TransformOrigin(0f, 0.5f)
+                                        }
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color.White.copy(alpha = 0.14f * lift))
+                                        .padding(horizontal = (8 * lift).dp),
+                                ) { AppLine(line.apps, line.group.group.layout, onLongClickApp) }
+                            }
+                        }
                     }
                 }
             }
@@ -167,6 +242,16 @@ fun HomeScreen(
             labels = listOf("☆") + railGroups.map { it.group.title },
             onPreview = { railPreview = it },
             onCommit = { index -> onExpandGroup(groupAt(index)?.group?.id) },
+            onPick = { pickY = it },
+            onPickRelease = {
+                val app = lines.firstOrNull { it.key == pickedKey }
+                    ?.let { (it as? LetterLine.Apps)?.apps?.singleOrNull() }
+                if (app != null) {
+                    haptics.confirm()
+                    launcher.launch(app.key, view, null)
+                }
+                pickedKey = null
+            },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .systemBarsPadding()
@@ -236,3 +321,21 @@ fun HomeScreen(
  * жесту «назад», и попытка их отобрать ломает навигацию всей системы.
  */
 private val RAIL_EDGE_INSET = 20.dp
+
+/** Строка сплошного списка букв: заголовок буквы или строка приложений. */
+private sealed interface LetterLine {
+    val key: String
+    val group: ComposedGroup
+
+    data class Header(override val group: ComposedGroup) : LetterLine {
+        override val key = "h-" + group.group.id
+    }
+
+    data class Apps(override val group: ComposedGroup, val apps: List<App>) : LetterLine {
+        override val key = "a-" + group.group.id + "-" + apps.first().key.asString()
+    }
+}
+
+private fun buildLetterLines(groups: List<ComposedGroup>): List<LetterLine> = groups.flatMap { g ->
+    listOf(LetterLine.Header(g)) + g.apps.chunked(g.group.layout.columns()).map { LetterLine.Apps(g, it) }
+}

@@ -5,6 +5,9 @@
       Никакого QUERY_ALL_PACKAGES: LauncherApps + <queries> покрывают всё,
       что нам нужно, и не требуют оправданий перед Play.
     -->
+    <!-- Кнопка «Удалить» в меню приложения: системный диалог удаления. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

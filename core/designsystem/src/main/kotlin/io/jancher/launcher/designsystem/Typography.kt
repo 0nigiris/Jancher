@@ -36,11 +36,11 @@ object WallpaperType {
         lineHeight = 96.sp, letterSpacing = (-3).sp, color = Color.White, shadow = WallpaperShadow)
     val date = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
         lineHeight = 22.sp, letterSpacing = (-0.2).sp, color = Color.White.copy(alpha = 0.92f), shadow = WallpaperShadow)
-    val app = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 19.sp,
-        lineHeight = 24.sp, letterSpacing = (-0.3).sp, color = Color.White, shadow = WallpaperShadow)
+    val app = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 18.sp,
+        lineHeight = 22.sp, letterSpacing = (-0.2).sp, color = Color.White, shadow = WallpaperShadow)
     val appSmall = app.copy(fontSize = 16.sp, lineHeight = 20.sp)
-    val letter = TextStyle(fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold, fontSize = 56.sp,
-        lineHeight = 60.sp, letterSpacing = (-1).sp, color = Color.White, shadow = WallpaperShadow)
+    val letter = TextStyle(fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold, fontSize = 30.sp,
+        lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = Color.White, shadow = WallpaperShadow)
     val rail = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
         lineHeight = 16.sp, color = Color.White, shadow = WallpaperShadow)
 }
