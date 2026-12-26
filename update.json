@@ -1,9 +1,9 @@
 {
-  "versionCode": 7,
-  "versionName": "0.4.2",
-  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.4.2/jancher-0.4.2.apk",
-  "sha256": "e7b958ade6f20657b9fb3986cafa596045b4c2bc33904fb0bfdae484b8d07b50",
-  "sizeBytes": 3788693,
-  "notes": "Обновление снова ставится, новый шрифт и анимации главного экрана",
+  "versionCode": 8,
+  "versionName": "0.4.3",
+  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.4.3/jancher-0.4.3.apk",
+  "sha256": "68d06ce6d9f2f9490bef91bccdd733be8ebeecf7a740565e611c8b60e72a0e8a",
+  "sizeBytes": 3821485,
+  "notes": "Сплошной список букв, запуск свайпом, вибрация, новое меню",
   "minVersionCode": 1
 }
