@@ -1,9 +1,9 @@
 {
-  "versionCode": 8,
-  "versionName": "0.4.3",
-  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.4.3/jancher-0.4.3.apk",
-  "sha256": "68d06ce6d9f2f9490bef91bccdd733be8ebeecf7a740565e611c8b60e72a0e8a",
-  "sizeBytes": 3821485,
-  "notes": "Сплошной список букв, запуск свайпом, вибрация, новое меню",
+  "versionCode": 9,
+  "versionName": "0.5.0",
+  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.5.0/jancher-0.5.0.apk",
+  "sha256": "ef5f9722346c0e28694cb3faf9d522ddb95723b614bebbeab5c2bacbbed462e8",
+  "sizeBytes": 3911901,
+  "notes": "12 стилей часов, иконпаки и формы иконок, копия настроек в файл",
   "minVersionCode": 1
 }
