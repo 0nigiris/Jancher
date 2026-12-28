@@ -1,9 +1,9 @@
 {
-  "versionCode": 9,
-  "versionName": "0.5.0",
-  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.5.0/jancher-0.5.0.apk",
-  "sha256": "ef5f9722346c0e28694cb3faf9d522ddb95723b614bebbeab5c2bacbbed462e8",
-  "sizeBytes": 3911901,
-  "notes": "12 стилей часов, иконпаки и формы иконок, копия настроек в файл",
+  "versionCode": 10,
+  "versionName": "0.6.0",
+  "apkUrl": "https://github.com/0nigiris/Jancher/releases/download/v0.6.0/jancher-0.6.0.apk",
+  "sha256": "742bf711244634b019f1430114e1be18db6033d8b8dea263ec25d46011acc416",
+  "sizeBytes": 4068853,
+  "notes": "Новый вид «Прибор», второй вид «Стекло», системные виджеты",
   "minVersionCode": 1
 }
