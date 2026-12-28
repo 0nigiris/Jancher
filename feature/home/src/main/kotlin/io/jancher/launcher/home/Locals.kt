@@ -21,3 +21,6 @@ val LocalAppLauncher = staticCompositionLocalOf<AppLauncher> {
 val LocalShortcutSource = staticCompositionLocalOf<ShortcutSource> {
     error("ShortcutSource не предоставлен")
 }
+
+/** Размер иконок из настроек. Действует на главном экране и в поиске, но не в самих настройках. */
+val LocalIconScale = staticCompositionLocalOf { 1f }

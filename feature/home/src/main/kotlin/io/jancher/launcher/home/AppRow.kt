@@ -78,7 +78,7 @@ fun AppRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (iconSize < 40.dp) 14.dp else 16.dp),
     ) {
-        AppIcon(key = app.key, size = iconSize)
+        AppIcon(key = app.key, size = iconSize * LocalIconScale.current)
         Text(
             text = app.displayLabel,
             style = if (iconSize < 40.dp) WallpaperType.appSmall else WallpaperType.app,
@@ -124,7 +124,7 @@ private fun AppTile(app: App, onLongClick: (App) -> Unit, modifier: Modifier) {
         modifier.launchable(app, onLongClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(key = app.key, size = 56.dp)
+        AppIcon(key = app.key, size = 56.dp * LocalIconScale.current)
         Text(
             app.displayLabel,
             style = WallpaperType.appSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
@@ -149,7 +149,7 @@ private fun AppButton(app: App, onLongClick: (App) -> Unit, modifier: Modifier) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AppIcon(key = app.key, size = 40.dp)
+        AppIcon(key = app.key, size = 40.dp * LocalIconScale.current)
         Text(
             app.displayLabel,
             style = IosType.subheadline,

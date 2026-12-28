@@ -12,6 +12,7 @@ import io.jancher.launcher.platform.InstalledAppsSource
 import io.jancher.launcher.platform.LauncherApp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import java.util.Locale
@@ -21,6 +22,8 @@ data class LauncherState(
     val groups: List<ComposedGroup>,
     val allApps: List<App>,
     val settings: Settings = Settings(),
+    /** Свои иконки приложений: ключ приложения → значение из [AppPrefs.customIcon]. */
+    val customIcons: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -40,6 +43,8 @@ class LauncherRepository(
                 groups = GroupComposer.compose(apps, effective.toGroups(), effective.toMembers()),
                 allApps = apps.sortedBy { it.displayLabel.lowercase() },
                 settings = effective.settings,
+                customIcons = effective.appPrefs
+                    .mapNotNull { (key, pref) -> pref.customIcon?.let { key to it } }.toMap(),
             )
         }.flowOn(Dispatchers.Default)
 
@@ -50,12 +55,31 @@ class LauncherRepository(
      */
     suspend fun initialiseIfEmpty() {
         store.update { current ->
-            if (current.groups.isEmpty()) DefaultConfig.create(Locale.getDefault()) else DefaultConfig.migrate(current)
+            current.ensureInitialised()
         }
+        store.backup()
     }
 
-    suspend fun setTrueBlack(enabled: Boolean) {
-        store.update { it.copy(settings = it.settings.copy(trueBlack = enabled)) }
+    suspend fun updateSettings(transform: (Settings) -> Settings) {
+        store.update { it.copy(settings = transform(it.settings)) }
+    }
+
+    suspend fun exportConfig(): String = ConfigJson.encode(store.config.first())
+
+    /** false — файл не похож на настройки Jancher; текущие настройки остаются как были. */
+    suspend fun importConfig(text: String): Boolean {
+        val imported = ConfigJson.decodeForImport(text) ?: return false
+        store.backup()
+        store.update { imported.ensureInitialised() }
+        return true
+    }
+
+    suspend fun setCustomIcon(key: ComponentKey, icon: String?) {
+        store.update { config ->
+            val id = key.asString()
+            val pref = config.appPrefs[id] ?: AppPrefs()
+            config.copy(appPrefs = config.appPrefs + (id to pref.copy(customIcon = icon)))
+        }
     }
 
     suspend fun toggleFavorite(key: ComponentKey) {

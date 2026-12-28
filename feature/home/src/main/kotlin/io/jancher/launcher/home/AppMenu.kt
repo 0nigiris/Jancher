@@ -57,11 +57,13 @@ import io.jancher.launcher.designsystem.iosPress
 import io.jancher.launcher.designsystem.springPress
 import io.jancher.launcher.model.App
 import io.jancher.launcher.platform.Shortcut
+import androidx.compose.ui.res.stringResource
+import io.jancher.launcher.model.CustomIcon
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
-private enum class MenuPage { MAIN, GROUPS, RENAME }
+private enum class MenuPage { MAIN, GROUPS, RENAME, ICON }
 
 /**
  * Меню приложения по долгому нажатию — лист снизу, как в Ниагаре, в манере iOS.
@@ -75,6 +77,8 @@ fun AppMenu(
     groups: List<ComposedGroup>,
     onSetMembership: (Long, Boolean) -> Unit,
     onRename: (String?) -> Unit,
+    customIcon: String?,
+    onSetIcon: (CustomIcon?) -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onDismiss: () -> Unit,
@@ -156,6 +160,11 @@ fun AppMenu(
             }
 
             AnimatedContent(targetState = page, label = "page") { current ->
+                // Сетка иконок прокручивается сама: вложить её в прокрутку нельзя.
+                if (current == MenuPage.ICON) {
+                    IconPicker(customIcon, onBack = { page = MenuPage.MAIN }) { onSetIcon(it); close() }
+                    return@AnimatedContent
+                }
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     when (current) {
                         MenuPage.MAIN -> {
@@ -165,7 +174,7 @@ fun AppMenu(
                                     onToggleFavorite(); close()
                                 }
                                 ActionTile("Имя", tile, ::drawPencil) { page = MenuPage.RENAME }
-                                ActionTile("О приложении", tile, ::drawInfo) { onOpenAppInfo(); close() }
+                                ActionTile("Сведения", tile, ::drawInfo) { onOpenAppInfo(); close() }
                                 ActionTile("Удалить", tile, ::drawTrash, tint = ios.red) {
                                     context.startActivity(
                                         Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.key.packageName))
@@ -181,6 +190,7 @@ fun AppMenu(
                                         close()
                                     }
                                 }
+                                IosRow(stringResource(R.string.icon), chevron = true) { page = MenuPage.ICON }
                                 IosRow("Группы", chevron = true, last = true) { page = MenuPage.GROUPS }
                             }
                         }
@@ -196,6 +206,8 @@ fun AppMenu(
                                 ) { onSetMembership(composed.group.id, !inside) }
                             }
                         }
+
+                        MenuPage.ICON -> Unit
 
                         MenuPage.RENAME -> Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ios.cell)) {
                             IosTextField(

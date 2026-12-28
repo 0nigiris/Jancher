@@ -74,18 +74,14 @@ fun HomeScreen(
     onDownloadUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onCloseSettings: () -> Unit,
-    onTrueBlackChange: (Boolean) -> Unit,
-    onRequestDefaultHome: () -> Unit,
-    onCheckUpdates: () -> Unit,
+    settingsActions: SettingsActions,
     isDefaultHome: Boolean,
     versionName: String,
     updatesSupported: Boolean,
     editorActions: GroupEditorActions,
-    onOpenGroups: () -> Unit,
     onSetMembership: (Long, io.jancher.launcher.model.ComponentKey, Boolean) -> Unit,
     onRenameApp: (io.jancher.launcher.model.ComponentKey, String?) -> Unit,
+    onSetIcon: (io.jancher.launcher.model.ComponentKey, io.jancher.launcher.model.CustomIcon?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val favoritesLayout = state.allGroups
@@ -125,11 +121,10 @@ fun HomeScreen(
     // главного экрана. Выходить некуда: это и есть корень системы.
     BackHandler(
         enabled = searchState.active || menuState.app != null ||
-            state.settingsOpen || state.expandedGroupId != null,
+            state.expandedGroupId != null,
     ) {
         when {
             state.editor != null -> Unit
-            state.settingsOpen -> onCloseSettings()
             menuState.app != null -> onCloseMenu()
             searchState.active -> onCloseSearch()
             else -> onExpandGroup(null)
@@ -146,7 +141,7 @@ fun HomeScreen(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { if (state.expandedGroupId != null) onExpandGroup(null) },
-                    onLongPress = { onOpenSettings() },
+                    onLongPress = { settingsActions.open(SettingsPage.MAIN) },
                 )
             },
     ) {
@@ -166,7 +161,13 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize().systemBarsPadding(),
                     contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
                 ) {
-                    item(key = "clock") { Clock(Modifier.padding(bottom = 28.dp).staggerIn(0, bornAt)) }
+                    item(key = "clock") { 
+                        Clock(
+                            settings = state.settings.clock,
+                            onLongClick = { settingsActions.open(SettingsPage.CLOCK) },
+                            modifier = Modifier.padding(bottom = 28.dp).staggerIn(0, bornAt),
+                        )
+                    }
                     itemsIndexed(state.favorites.chunked(favoritesLayout.columns()), key = { _, r -> "f-" + r.first().key.asString() }) { i, row ->
                         Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, favoritesLayout, onLongClickApp) }
                     }
@@ -258,17 +259,15 @@ fun HomeScreen(
                 .padding(top = topGap / 2, end = RAIL_EDGE_INSET),
         )
 
-        if (state.settingsOpen) {
+        state.settingsPage?.let { page ->
             SettingsOverlay(
-                trueBlack = state.settings.trueBlack,
+                page = page,
+                settings = state.settings,
+                sampleApps = (state.favorites + state.allApps).distinct(),
                 isDefaultHome = isDefaultHome,
                 versionName = versionName,
                 updatesSupported = updatesSupported,
-                onTrueBlackChange = onTrueBlackChange,
-                onRequestDefaultHome = onRequestDefaultHome,
-                onCheckUpdates = onCheckUpdates,
-                onOpenGroups = onOpenGroups,
-                onDismiss = onCloseSettings,
+                actions = settingsActions,
             )
         }
 
@@ -287,6 +286,8 @@ fun HomeScreen(
                 isFavorite = menuState.isFavorite,
                 groups = menuState.groups,
                 onSetMembership = { id, include -> onSetMembership(id, app.key, include) },
+                customIcon = state.customIcons[app.key.asString()],
+                onSetIcon = { onSetIcon(app.key, it) },
                 onRename = { onRenameApp(app.key, it) },
                 onToggleFavorite = onToggleFavorite,
                 onOpenAppInfo = onOpenAppInfo,

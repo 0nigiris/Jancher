@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,9 +30,11 @@ fun AppIcon(
     modifier: Modifier = Modifier,
 ) {
     val cache = LocalIconCache.current
-    var bitmap by remember(key) { mutableStateOf<ImageBitmap?>(cache.peek(key)?.asImageBitmap()) }
+    // Смена пака, формы или цвета перезагружает видимые иконки.
+    val look by cache.look.collectAsState()
+    var bitmap by remember(key, look) { mutableStateOf<ImageBitmap?>(cache.peek(key)?.asImageBitmap()) }
 
-    LaunchedEffect(key) {
+    LaunchedEffect(key, look) {
         if (bitmap == null) {
             bitmap = cache.load(key)?.asImageBitmap()
         }

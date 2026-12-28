@@ -1,9 +1,12 @@
 package io.jancher.launcher.data
 
+import io.jancher.launcher.model.COLOR_FROM_WALLPAPER
 import io.jancher.launcher.model.GroupLayout
 import io.jancher.launcher.model.GroupRole
 import io.jancher.launcher.model.GroupRule
 import io.jancher.launcher.model.GroupSort
+import io.jancher.launcher.model.IconShape
+import io.jancher.launcher.model.IconTreatment
 import io.jancher.launcher.model.MemberKind
 import io.jancher.launcher.model.Visibility
 import kotlinx.serialization.SerialName
@@ -42,6 +45,31 @@ data class Settings(
      * настройка, а не поведение по умолчанию.
      */
     val trueBlack: Boolean = false,
+    val clock: ClockSettings = ClockSettings(),
+    val icons: IconSettings = IconSettings(),
+)
+
+/** Порядок значений — порядок в выборе. Имена уходят в config.json: не переименовывать. */
+enum class ClockStyle { THIN, BOLD, COMPACT, STACKED, OUTLINE, WORDS, DAY, FLIP, DIGITAL, DOTS, ANALOG, ANALOG_NUMBERS }
+
+@Serializable
+data class ClockSettings(
+    val style: ClockStyle = ClockStyle.THIN,
+    val scale: Float = 1f,
+    /** ARGB либо [COLOR_FROM_WALLPAPER]. */
+    val color: Int = -1,
+    val showDate: Boolean = true,
+)
+
+@Serializable
+data class IconSettings(
+    /** Пакет иконпака; null — иконки самих приложений. */
+    val pack: String? = null,
+    val shape: IconShape = IconShape.SYSTEM,
+    val treatment: IconTreatment = IconTreatment.ORIGINAL,
+    /** Цвет для [IconTreatment.THEMED]: ARGB либо [COLOR_FROM_WALLPAPER]. */
+    val color: Int = COLOR_FROM_WALLPAPER,
+    val scale: Float = 1f,
 )
 
 @Serializable
@@ -74,6 +102,8 @@ data class AppPrefs(
     val archivedAt: Long? = null,
     /** Счётчик своих запусков. Статистика системы не нужна: разрешение на неё пугает. */
     val launchCount: Int = 0,
+    /** Своя иконка: см. [io.jancher.launcher.model.CustomIcon]. null — как у всех. */
+    val customIcon: String? = null,
 )
 
 /**

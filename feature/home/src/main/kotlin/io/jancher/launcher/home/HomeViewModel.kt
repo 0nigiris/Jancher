@@ -11,6 +11,7 @@ import io.jancher.launcher.model.GroupLayout
 import io.jancher.launcher.model.GroupSort
 import io.jancher.launcher.model.App
 import io.jancher.launcher.model.ComponentKey
+import io.jancher.launcher.model.CustomIcon
 import io.jancher.launcher.model.GroupRole
 import io.jancher.launcher.model.UpdateGateway
 import io.jancher.launcher.model.UpdateState
@@ -29,7 +30,8 @@ data class HomeUiState(
     val expandedGroupId: Long? = null,
     val loaded: Boolean = false,
     val settings: Settings = Settings(),
-    val settingsOpen: Boolean = false,
+    val settingsPage: SettingsPage? = null,
+    val customIcons: Map<String, String> = emptyMap(),
     /** null — редактор закрыт; [EDITOR_LIST] — список групп; иначе id открытой группы. */
     val editor: Long? = null,
     val allGroups: List<ComposedGroup> = emptyList(),
@@ -74,14 +76,17 @@ class HomeViewModel(
     private val expandedGroupId = MutableStateFlow<Long?>(null)
     private val searchQuery = MutableStateFlow<String?>(null)
     private val menuFor = MutableStateFlow<ComponentKey?>(null)
-    private val settingsOpen = MutableStateFlow(false)
+    private val settingsPage = MutableStateFlow<SettingsPage?>(null)
     private val editor = MutableStateFlow<Long?>(null)
 
     val editorActions = object : GroupEditorActions {
         private fun io(block: suspend LauncherRepository.() -> Unit) {
             viewModelScope.launch { repository.block() }
         }
-        override fun close() { editor.value = null }
+        override fun close() {
+            editor.value = null
+            settingsPage.value = SettingsPage.MAIN
+        }
         override fun open(groupId: Long?) { editor.value = groupId ?: EDITOR_LIST }
         override fun create() = io { editor.value = createGroup("Новая группа") }
         override fun move(groupId: Long, delta: Int) = io { moveGroup(groupId, delta) }
@@ -101,7 +106,7 @@ class HomeViewModel(
     }
 
     fun openGroupEditor() {
-        settingsOpen.value = false
+        settingsPage.value = null
         editor.value = EDITOR_LIST
     }
 
@@ -114,7 +119,7 @@ class HomeViewModel(
     }
 
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.state, expandedGroupId, settingsOpen, editor) { state, expanded, settings, editorRoute ->
+        combine(repository.state, expandedGroupId, settingsPage, editor) { state, expanded, settings, editorRoute ->
             val favorites = state.groups
                 .firstOrNull { it.group.role == GroupRole.FAVORITES }
                 ?.apps
@@ -130,7 +135,8 @@ class HomeViewModel(
                 expandedGroupId = expanded,
                 loaded = true,
                 settings = state.settings,
-                settingsOpen = settings,
+                settingsPage = settings,
+                customIcons = state.customIcons,
                 editor = editorRoute,
                 allGroups = state.groups,
                 allApps = state.allApps,
@@ -182,16 +188,16 @@ class HomeViewModel(
             initialValue = MenuUiState(),
         )
 
-    fun openSettings() {
-        settingsOpen.value = true
+    fun openSettings(page: SettingsPage?) {
+        settingsPage.value = page
     }
 
-    fun closeSettings() {
-        settingsOpen.value = false
+    fun changeSettings(transform: (Settings) -> Settings) {
+        viewModelScope.launch { repository.updateSettings(transform) }
     }
 
-    fun setTrueBlack(enabled: Boolean) {
-        viewModelScope.launch { repository.setTrueBlack(enabled) }
+    fun setIcon(key: ComponentKey, icon: CustomIcon?) {
+        viewModelScope.launch { repository.setCustomIcon(key, icon?.asString()) }
     }
 
     fun openMenu(key: ComponentKey) {
@@ -232,7 +238,7 @@ class HomeViewModel(
         searchQuery.value = null
         expandedGroupId.value = null
         menuFor.value = null
-        settingsOpen.value = false
+        settingsPage.value = null
         editor.value = null
     }
 

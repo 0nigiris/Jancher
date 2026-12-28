@@ -17,18 +17,41 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.jancher.launcher.designsystem.JancherTheme
 import io.jancher.launcher.home.HomeScreen
 import io.jancher.launcher.home.HomeViewModel
+import io.jancher.launcher.data.Settings as LauncherSettings
+import io.jancher.launcher.home.ICON_SCALE_RANGE
 import io.jancher.launcher.home.LocalAppLauncher
+import io.jancher.launcher.home.LocalIconScale
+import io.jancher.launcher.home.R as HomeR
+import io.jancher.launcher.home.SettingsActions
+import io.jancher.launcher.home.SettingsPage
 import io.jancher.launcher.home.LocalIconCache
 import io.jancher.launcher.home.LocalShortcutSource
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
 
 class HomeActivity : ComponentActivity() {
 
     private val container: AppContainer by lazy { (application as JancherApp).container }
 
     private var viewModelRef: HomeViewModel? = null
+
+    private val exportFile = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) exportTo(uri) }
+
+    // Файловые менеджеры часто не знают тип .json, поэтому выбор не ограничен:
+    // содержимое всё равно проверяется при чтении.
+    private val importFile = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) importFrom(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -55,6 +78,7 @@ class HomeActivity : ComponentActivity() {
                     LocalIconCache provides container.iconCache,
                     LocalAppLauncher provides container.appLauncher,
                     LocalShortcutSource provides container.shortcutSource,
+                    LocalIconScale provides state.settings.icons.scale.coerceIn(ICON_SCALE_RANGE),
                 ) {
                     HomeScreen(
                         state = state,
@@ -77,23 +101,73 @@ class HomeActivity : ComponentActivity() {
                         onDownloadUpdate = viewModel::downloadUpdate,
                         onInstallUpdate = viewModel::installUpdate,
                         onDismissUpdate = viewModel::dismissUpdate,
-                        onOpenSettings = viewModel::openSettings,
-                        onCloseSettings = viewModel::closeSettings,
-                        onTrueBlackChange = viewModel::setTrueBlack,
-                        onRequestDefaultHome = ::requestDefaultHome,
-                        onCheckUpdates = { container.checkUpdatesNow() },
+                        settingsActions = remember(viewModel) { settingsActions(viewModel) },
                         isDefaultHome = isDefaultHome(),
                         versionName = BuildConfig.VERSION_NAME,
                         updatesSupported = container.updates.supported,
                         editorActions = viewModel.editorActions,
-                        onOpenGroups = viewModel::openGroupEditor,
                         onSetMembership = viewModel::setMembership,
                         onRenameApp = viewModel::renameApp,
+                        onSetIcon = viewModel::setIcon,
                     )
                 }
             }
         }
     }
+
+    private fun settingsActions(viewModel: HomeViewModel) = object : SettingsActions {
+        override fun open(page: SettingsPage) = viewModel.openSettings(page)
+        override fun close() = viewModel.openSettings(null)
+        override fun change(transform: (LauncherSettings) -> LauncherSettings) = viewModel.changeSettings(transform)
+        override fun requestDefaultHome() = this@HomeActivity.requestDefaultHome()
+        override fun checkUpdates() = container.checkUpdatesNow()
+        override fun openGroups() = viewModel.openGroupEditor()
+        override fun exportConfig() {
+            runCatching { exportFile.launch("jancher-settings.json") }.onFailure { toast(HomeR.string.export_failed) }
+        }
+        override fun importConfig() {
+            runCatching { importFile.launch(arrayOf("*/*")) }.onFailure { toast(HomeR.string.import_failed) }
+        }
+    }
+
+    private fun exportTo(uri: Uri) {
+        lifecycleScope.launch {
+            val ok = runCatching {
+                val text = container.repository.exportConfig()
+                withContext(Dispatchers.IO) {
+                    // «wt» обрезает прежнее содержимое: иначе от длинного файла остался бы хвост.
+                    checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(text.encodeToByteArray()) }
+                }
+            }.isSuccess
+            toast(if (ok) HomeR.string.export_done else HomeR.string.export_failed)
+        }
+    }
+
+    private fun importFrom(uri: Uri) {
+        lifecycleScope.launch {
+            val ok = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    checkNotNull(contentResolver.openInputStream(uri)).use { it.readAtMost(MAX_IMPORT_BYTES + 1) }
+                }
+                bytes.size <= MAX_IMPORT_BYTES && container.repository.importConfig(bytes.decodeToString())
+            }.getOrDefault(false)
+            toast(if (ok) HomeR.string.import_done else HomeR.string.import_failed)
+        }
+    }
+
+    /** `InputStream.readNBytes` появился только в Android 13. */
+    private fun InputStream.readAtMost(limit: Int): ByteArray {
+        val buffer = ByteArray(limit)
+        var size = 0
+        while (size < limit) {
+            val read = read(buffer, size, limit - size)
+            if (read < 0) break
+            size += read
+        }
+        return buffer.copyOf(size)
+    }
+
+    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /**
      * Активность помечена singleTask, поэтому повторное нажатие Home приходит
@@ -127,5 +201,9 @@ class HomeActivity : ComponentActivity() {
             PackageManager.MATCH_DEFAULT_ONLY,
         )
         return resolved?.activityInfo?.packageName == packageName
+    }
+
+    private companion object {
+        const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
     }
 }

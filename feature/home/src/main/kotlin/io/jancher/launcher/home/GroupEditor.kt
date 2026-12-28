@@ -121,7 +121,7 @@ fun GroupEditor(
 }
 
 @Composable
-private fun NavBar(back: String, onBack: () -> Unit, trailing: String? = null, onTrailing: () -> Unit = {}) {
+internal fun NavBar(back: String, onBack: () -> Unit, trailing: String? = null, onTrailing: () -> Unit = {}) {
     val ios = LocalIos.current
     Row(
         Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp),
@@ -146,7 +146,7 @@ private fun NavBar(back: String, onBack: () -> Unit, trailing: String? = null, o
 }
 
 @Composable
-private fun LargeTitle(text: String) {
+internal fun LargeTitle(text: String) {
     Text(
         text,
         style = IosType.largeTitle,
@@ -167,6 +167,12 @@ private fun GroupList(groups: List<ComposedGroup>, actions: GroupEditorActions) 
         item {
             NavBar("Настройки", actions::close, if (editing) "Готово" else "Порядок") { editing = !editing }
             LargeTitle("Группы")
+        }
+        // Сверху: под списком из шестидесяти букв кнопку не найти.
+        item {
+            IosSection {
+                IosRow(title = "Новая группа", titleColor = ios.tint, last = true, onClick = actions::create)
+            }
         }
         item {
             IosSection(
@@ -194,11 +200,6 @@ private fun GroupList(groups: List<ComposedGroup>, actions: GroupEditorActions) 
                         },
                     )
                 }
-            }
-        }
-        item {
-            IosSection {
-                IosRow(title = "Новая группа", titleColor = ios.tint, last = true, onClick = actions::create)
             }
         }
     }

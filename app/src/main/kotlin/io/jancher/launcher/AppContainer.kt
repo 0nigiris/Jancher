@@ -6,11 +6,14 @@ import io.jancher.launcher.data.ConfigStore
 import io.jancher.launcher.data.LauncherRepository
 import io.jancher.launcher.platform.AppLauncher
 import io.jancher.launcher.platform.IconCache
+import io.jancher.launcher.platform.IconLook
 import io.jancher.launcher.platform.InstalledAppsSource
 import io.jancher.launcher.platform.ShortcutSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +53,12 @@ class AppContainer(context: Context) {
     )
 
     init {
+        scope.launch {
+            repository.state.map { state ->
+                val icons = state.settings.icons
+                IconLook(icons.pack, icons.shape, icons.treatment, icons.color, state.customIcons)
+            }.distinctUntilChanged().collect(iconCache::configure)
+        }
         appLauncher.onLaunched = { key -> scope.launch { repository.recordLaunch(key) } }
     }
 
@@ -69,8 +78,8 @@ class AppContainer(context: Context) {
         ).toInt()
 
     private companion object {
-        // Иконки растеризуются с запасом: 40dp в списке, 48 — чтобы тот же
-        // кеш годился для сетки и крупных кнопок без повторной загрузки.
-        const val ICON_SIZE_DP = 48f
+        // Иконки растеризуются с запасом: самая крупная на экране — 56dp
+        // в сетке, и её ещё можно увеличить в настройках.
+        const val ICON_SIZE_DP = 64f
     }
 }
