@@ -1,0 +1,131 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Jancher: варианты дизайна</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1080px;height:1920px;overflow:hidden;font-family:"Inter";position:relative;-webkit-font-smoothing:antialiased}
+.disp{font-family:"Inter Display"}
+#cap{position:absolute;left:80px;right:80px;top:84px;height:170px;font:600 50px/60px "Inter Display";letter-spacing:-1.2px}
+#phone{position:absolute;left:50%;top:290px;width:412px;height:892px;margin-left:-206px;transform-origin:50% 0;border-radius:50px;overflow:hidden}
+#bezel{position:absolute;left:50%;top:290px;width:412px;height:892px;margin-left:-206px;transform-origin:50% 0;border-radius:50px;pointer-events:none}
+.abs{position:absolute;inset:0}
+#finger{position:absolute;width:46px;height:46px;border-radius:50%;margin:-23px 0 0 -23px;z-index:50;pointer-events:none}
+.row{position:absolute;left:0;right:0;display:flex;align-items:center;white-space:nowrap}
+.rl{position:absolute;text-align:center;width:30px;margin:-10px 0 0 -15px;line-height:20px}
+#title{position:absolute;inset:0;padding:0 80px;display:flex;flex-direction:column;justify-content:center;z-index:60}
+#title .n{font:600 40px/50px "Inter";opacity:.62}
+#title .t{font:600 168px/176px "Inter Display";letter-spacing:-8px;margin:6px 0 26px -6px}
+#title .d{font:500 48px/64px "Inter";letter-spacing:-1px;max-width:900px}
+#end{position:absolute;inset:0;padding:0 80px;display:flex;flex-direction:column;justify-content:center;z-index:61}
+#end .t{font:600 116px/124px "Inter Display";letter-spacing:-5px;margin-bottom:44px}
+#end .l{font:500 48px/62px "Inter";letter-spacing:-1px;padding:26px 0;border-top:2px solid currentColor}
+svg{display:block}
+/* Текст */
+.a{background:#dfe3e1;color:#0d1211}.a #phone{background:#eef1ef}.a #bezel{box-shadow:0 0 0 9px #0d1211,0 30px 70px #0003}
+.a #finger{background:#1f3fd13a;border:2px solid #1f3fd1}
+.a .row{padding-left:28px;font:600 33px/40px "Inter Display";letter-spacing:-1.1px}
+.a .hd{display:none}
+.a .rl{font:600 13px/20px Inter;color:#0d121199}
+/* Стекло */
+.b{background:#14232e;color:#fff}.b #bezel{box-shadow:0 0 0 2px #5a7484,0 0 0 9px #0a1218,0 40px 90px #0009}
+.b #finger{background:#ffffff4d;border:2px solid #fffc}
+.b .row{padding-left:24px;gap:16px;font:500 18px/22px Inter;letter-spacing:-.2px;text-shadow:0 1px 10px #0007}
+.b .hd{font:600 30px/34px "Inter Display"}
+.b .rl{font:600 13px/20px Inter;color:#fff}
+.glass{background:#ffffff26;backdrop-filter:blur(22px) saturate(1.5);border:1px solid #ffffff38}
+/* Прибор */
+.c{background:#191a1b;color:#f2f2ee}.c #phone{background:#000}.c #bezel{box-shadow:0 0 0 2px #55585a,0 0 0 9px #060606,0 40px 90px #000a}
+.c #finger{background:#ff5a1f55;border:2px solid #ff5a1f}
+.c .row{padding-left:22px;gap:16px;font:500 17px/22px Inter}
+.c .hd{font:600 13px/20px "JetBrains Mono";color:#ff5a1f}
+.c .rl{font:600 12px/20px "JetBrains Mono";color:#f2f2ee}
+.tile{position:absolute;background:#161718;border-radius:22px;padding:16px}
+</style><body><div id="cap"></div><div id="phone"></div><div id="bezel"></div><div id="title"></div><div id="end"></div>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'a';document.body.className=V;const $=s=>document.querySelector(s);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),seg=(t,a,b)=>cl((t-a)/(b-a)),io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,out=x=>1-Math.pow(1-x,4),mix=(a,b,k)=>a+(b-a)*k;
+const spring=x=>x<=0?0:1-Math.exp(-7*x)*Math.cos(9*x);
+const APPS={'Б':['Банк','Браузер'],'Г':['Галерея'],'З':['Заметки','Здоровье'],'К':['Календарь','Калькулятор','Камера','Карты','Книги'],'М':['Музыка'],'П':['Погода','Почта'],'С':['Сообщения'],'Т':['Такси','Телефон'],'Ф':['Файлы'],'Ч':['Часы']};
+const L=Object.keys(APPS);
+const G={ // свои знаки на сетке 24, без чужих логотипов
+'Банк':['#1d6b52','<path d="M4 10 12 5l8 5M6 11v6M10 11v6M14 11v6M18 11v6M4 19h16"/>'],
+'Браузер':['#2563c9','<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c4 4 4 12 0 16M12 4c-4 4-4 12 0 16"/>'],
+'Галерея':['#b8862d','<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m5 17 5-5 4 4 2-2 3 3"/><circle cx="15.500" cy="9.500" r="1.200"/>'],
+'Заметки':['#d9a520','<path d="M6 4h12v16H6zM9 9h6M9 12.500h6M9 16h3"/>'],
+'Здоровье':['#d2445a','<path d="M12 19S4.500 14.500 4.500 9.300C4.500 5.500 9.500 4.200 12 8c2.500-3.800 7.500-2.500 7.500 1.300C19.500 14.500 12 19 12 19z"/>'],
+'Календарь':['#c9452f','<rect x="4" y="6" width="16" height="14" rx="2.500"/><path d="M4 10.500h16M8.500 4v4M15.500 4v4"/>'],
+'Калькулятор':['#4b5560','<rect x="6" y="4" width="12" height="16" rx="2.500"/><path d="M9 8h6M9.200 12.500h.1M12 12.500h.1M14.800 12.500h.1M9.200 16h.1M12 16h.1M14.800 16h.1"/>'],
+'Камера':['#2f3a44','<path d="M4 8.500h4L9.500 6h5L16 8.500h4V19H4z"/><circle cx="12" cy="13.500" r="3.200"/>'],
+'Карты':['#2d8a4e','<path d="M12 20s6-5.800 6-10.200A6 6 0 0 0 6 9.800C6 14.200 12 20 12 20z"/><circle cx="12" cy="9.800" r="2"/>'],
+'Книги':['#8a4b2a','<path d="M12 7c-2-1.600-5-2-8-1.600V18c3-.4 6 0 8 1.600 2-1.600 5-2 8-1.600V5.400C17 5 14 5.400 12 7zM12 7v12.500"/>'],
+'Музыка':['#c23a6b','<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.800" cy="17.500" r="2.300"/><circle cx="16.800" cy="15.500" r="2.300"/>'],
+'Погода':['#3d8fc4','<path d="M7 18a4 4 0 0 1 .3-8 5.500 5.500 0 0 1 10.500 1.600A3.300 3.300 0 0 1 17 18z"/>'],
+'Почта':['#2f6fae','<rect x="4" y="6" width="16" height="12" rx="2.500"/><path d="m5 8 7 5.500L19 8"/>'],
+'Сообщения':['#279a63','<path d="M4 6h16v10.500h-9L7 20v-3.500H4z"/>'],
+'Такси':['#c99a12','<path d="M5 16v-3.500L7 8h10l2 4.500V16zM5 12.500h14M7.500 16v2M16.500 16v2M10 8V6h4v2"/>'],
+'Телефон':['#2b9a4a','<path d="M7 4.500 10 5l1 4-2 1.500c.8 2 2.500 3.700 4.500 4.500L15 13l4 1 .5 3c0 1.500-1 2.500-2.500 2.500C10.500 19 5 13.500 4.500 7 4.500 5.500 5.500 4.500 7 4.500z"/>'],
+'Файлы':['#3c78c2','<path d="M4 6.500h6l2 2h8V18H4z"/>'],
+'Часы':['#22282e','<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>']};
+const icon=(n,s,mono)=>{const [c,p]=G[n];return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" style="flex:none">${mono?`<rect width="40" height="40" rx="12" fill="${mono[0]}"/>`:`<path d="M20 0C34 0 40 6 40 20S34 40 20 40 0 34 0 20 6 0 20 0z" fill="${c}"/>`}<g transform="translate(8 8)" fill="none" stroke="${mono?mono[1]:'#fff'}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round">${p}</g></svg>`};
+const MONO=['#1d1e20','#f2f2ee'];
+// строки списка
+const H={a:{h:0,r:48},b:{h:52,r:54},c:{h:36,r:50}}[V];let y=0;const ROWS=[],HY={};
+for(const l of L){HY[l]=y;if(H.h){ROWS.push({hd:l,y,h:H.h,l});y+=H.h}for(const n of APPS[l]){ROWS.push({n,y,h:H.r,l});y+=H.r}y+=V=='a'?0:10}
+const RY=i=>(V=='c'?430:360)+i*(V=='c'?34:32);          // рельс
+const DOT=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[31,2,4,2,1,17,14],[2,6,10,18,31,2,2],[31,16,30,1,1,17,14],[6,8,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,2,12]];
+const dots=(s,st,col,off,k)=>{let c=0,o='';for(const ch of s){if(ch==':'){o+=[2,4].map(r=>`<circle cx="${(c+.5)*st}" cy="${(r+.5)*st}" r="${st*.38}" fill="${off}"/>`).join('');c+=2;continue}DOT[+ch].forEach((b,r)=>{for(let i=0;i<5;i++){const on=b>>(4-i)&1,vis=cl(k*40-(c+i)-r*.6);o+=`<circle cx="${(c+i+.5)*st}" cy="${(r+.5)*st}" r="${st*(on?.2+.2*vis:.12)}" fill="${on&&vis>0?col:'#2a2c2e'}"/>`}});c+=6}return `<svg width="${(c-1)*st}" height="${7*st}">${o}</svg>`};
+const wall=`<svg class="abs" width="412" height="892" viewBox="0 0 412 892"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#17425a"/><stop offset=".42" stop-color="#5d93a0"/><stop offset=".62" stop-color="#e8b184"/></linearGradient><linearGradient id="d1" x2="0" y2="1"><stop stop-color="#b9715a"/><stop offset="1" stop-color="#6d3f45"/></linearGradient><linearGradient id="d2" x2="0" y2="1"><stop stop-color="#7a4247"/><stop offset="1" stop-color="#2b2230"/></linearGradient><linearGradient id="d3" x2="0" y2="1"><stop stop-color="#33283a"/><stop offset="1" stop-color="#0f1118"/></linearGradient></defs><rect width="412" height="892" fill="url(#s)"/><circle cx="296" cy="470" r="34" fill="#ffe3c0"/><path d="M0 560C90 500 150 520 220 555s130 10 192-35v372H0z" fill="url(#d1)"/><path d="M0 640c70 20 130-50 210-30s130 60 202 20v262H0z" fill="url(#d2)"/><path d="M0 760c110-60 190-20 260-30s110-40 152-30v192H0z" fill="url(#d3)"/></svg>`;
+const FAV=['Телефон','Сообщения','Камера','Карты','Музыка','Почта'];
+const T={a:['A','Текст','Никаких иконок. Названия крупно, как заголовки.'],b:['Б','Стекло','Обои, часы и полупрозрачные панели.'],c:['В','Прибор','Чёрный экран, точечные часы и плитки с данными.']}[V];
+const END={a:['Имена вместо иконок','Светлый и тёмный вид','Иконки не грузятся вовсе'],b:['Развитие нынешнего вида','Цветные иконки и иконпаки','Обои остаются главными'],c:['Чёрный фон для AMOLED','Плитки станут виджетами','Один яркий цвет на экран']}[V];
+const CAP={a:['Время словами, под ним избранное.','Ведёте по буквам, список едет за пальцем.','Палец влево, отпустили: приложение открыто.','«rfv» вместо «кам». Камера всё равно нашлась.'],b:['Часы и избранное поверх ваших обоев.','Буквы расходятся дугой вокруг пальца.','Палец влево, отпустили: приложение открыто.','«rfv» вместо «кам». Камера всё равно нашлась.'],c:['Время, погода и день на одном экране.','Рельс как шкала: деления растут под пальцем.','Палец влево, отпустили: приложение открыто.','«rfv» вместо «кам». Камера всё равно нашлась.']}[V];
+const INK={a:'#0d1211',b:'#fff',c:'#f2f2ee'}[V],BG={a:'#dfe3e1',b:'#14232e',c:'#191a1b'}[V],ACC={a:'#1f3fd1',b:'#ffd2a1',c:'#ff5a1f'}[V];
+const TARGET='Музыка',TI=L.indexOf('М');
+function home(t){const st=i=>{const k=spring(seg(t,1.9+i*.06,3.2+i*.06));return `opacity:${cl(k)};transform:translateY(${(1-k)*34}px)`};
+ if(V=='a')return `<div class="abs" style="padding:116px 28px"><div class="disp" style="font-weight:600;font-size:42px;line-height:50px;letter-spacing:-2px;${st(0)}">девять часов</div><div class="disp" style="font-weight:300;font-size:42px;line-height:50px;letter-spacing:-2px;white-space:nowrap;${st(1)}">сорок одна минута</div><div style="font:500 16px/22px Inter;opacity:.6;margin:14px 0 96px;${st(2)}">Понедельник, 28 декабря</div>${FAV.map((n,i)=>`<div class="disp" style="font-weight:600;font-size:42px;line-height:58px;letter-spacing:-1.800px;${st(3+i)}">${n}</div>`).join('')}</div>`;
+ if(V=='b')return `<div class="abs"><div style="position:absolute;left:0;right:0;top:92px;text-align:center;text-shadow:0 2px 16px #0005"><div style="font:600 18px/24px Inter;${st(0)}">Понедельник, 28 декабря</div><div class="disp" style="font-weight:300;font-size:112px;line-height:116px;letter-spacing:-5px;${st(1)}">9:41</div></div><div class="glass" style="position:absolute;left:18px;right:58px;top:520px;border-radius:32px;padding:22px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 0;${st(3)}">${FAV.map((n,i)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;font:500 13px/16px Inter;${st(4+i)}">${icon(n,58)}${n}</div>`).join('')}</div><div class="glass" style="position:absolute;left:18px;right:58px;top:758px;height:52px;border-radius:26px;display:flex;align-items:center;padding-left:22px;font:500 17px Inter;color:#fffc;${st(10)}">Поиск</div></div>`;
+ const day=mix(0,.404,out(seg(t,2.2,3.6)));
+ return `<div class="abs"><div class="tile" style="left:18px;top:64px;width:376px;height:176px;${st(0)}">${dots('09:41',13.4,'#f2f2ee','#ff5a1f',seg(t,2,3.2))}<div style="font:500 14px/20px 'JetBrains Mono';color:#a9aba6;margin-top:22px">понедельник 28.12</div></div><div class="tile" style="left:18px;top:252px;width:182px;height:126px;${st(2)}"><div style="font:600 46px/50px 'JetBrains Mono';letter-spacing:-2px">−3°</div><div style="font:500 14px/20px Inter;color:#a9aba6;margin-top:16px">Снег до вечера</div></div><div class="tile" style="left:212px;top:252px;width:182px;height:126px;${st(3)}"><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:5px">${[...Array(24)].map((_,i)=>`<i style="height:22px;border-radius:3px;background:${i/24<day?'#ff5a1f':'#2a2c2e'}"></i>`).join('')}</div><div style="font:500 14px/20px Inter;color:#a9aba6;margin-top:21px">День: ${Math.round(day*100)}%</div></div><div style="position:absolute;left:18px;top:398px;width:312px;display:grid;grid-template-columns:1fr 1fr;gap:12px">${FAV.map((n,i)=>`<div style="background:#161718;border-radius:22px;height:118px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;font:500 16px/20px Inter;${st(4+i)}">${icon(n,38,['#26282a','#f2f2ee'])}${n}</div>`).join('')}</div></div>`}
+function frame(t){
+ const rise=out(seg(t,1.25,2.2)),bye=io(seg(t,11.0,11.6));
+ $('#title').style.opacity=1-io(seg(t,1.15,1.6));$('#title').style.transform=`translateY(${-60*io(seg(t,1.15,1.6))}px)`;
+ const tk=i=>{const k=out(seg(t,.05+i*.12,.75+i*.12));return `opacity:${k};transform:translateY(${(1-k)*50}px)`};
+ $('#title').innerHTML=`<div class="n" style="${tk(0)}">Jancher, вариант ${T[0]}</div><div class="t" style="${tk(1)}">${T[1]}</div><div class="d" style="${tk(2)}">${T[2]}</div>`;
+ const tr=`translateY(${(1-rise)*1700+bye*1700}px) scale(1.74)`;$('#phone').style.transform=$('#bezel').style.transform=tr;
+ const ci=t<4.3?0:t<6.7?1:t<8.4?2:3,cs=[2.1,4.3,6.7,8.4][ci],ck=out(seg(t,cs,cs+.35))*(1-bye);$('#cap').textContent=t>2?CAP[ci]:'';$('#cap').style.opacity=ck;$('#cap').style.transform=`translateY(${(1-ck)*22}px)`;
+ $('#end').innerHTML=`<div class="t" style="opacity:${out(seg(t,11.45,11.9))}">${T[1]}</div>`+END.map((l,i)=>{const k=out(seg(t,11.6+i*.12,12.1+i*.12));return `<div class="l" style="opacity:${k};transform:translateY(${(1-k)*36}px)">${l}</div>`}).join('');$('#end').style.display=t>11.4?'flex':'none';
+ // палец по рельсу
+ const k1=io(seg(t,4.7,6.5)),pos=mix(0,TI,k1),left=io(seg(t,6.75,7.15)),drag=t>4.5&&t<7.35;
+ const letters=seg(t,4.5,4.75)*(1-seg(t,8.0,8.25)),near=drag?seg(t,4.5,4.7)*(1-left):0;
+ const cur=L[Math.round(pos)];
+ const lo=Math.floor(pos),scrollTo=mix(HY[L[lo]],HY[L[Math.min(L.length-1,lo+1)]],io(cl((pos-lo-.2)/.6)));
+ const anchor=V=='a'?300:270,railX=V=='c'?372:384;
+ const search=io(seg(t,8.5,8.85));
+ let h=V=='b'?wall:'';
+ const typing=['','r','rf','rfv'][Math.floor(cl((t-9.1)/.24,0,3))];
+ h+=`<div class="abs" style="opacity:${(1-letters)*(1-search)};transform:scale(${1-.03*letters})">${home(t)}</div>`;
+ if(V=='b')h+=`<div class="abs" style="background:rgba(8,14,20,${.5*letters})"></div>`;
+ const tr0=ROWS.find(r=>r.n==TARGET),fy=mix(RY(0),RY(TI),k1),ty=anchor+tr0.y-scrollTo+tr0.h/2;
+ if(letters>0){
+  if(V=='a')h+=`<div class="disp" style="position:absolute;right:58px;bottom:44px;font-weight:600;font-size:210px;line-height:180px;letter-spacing:-10px;color:#1f3fd1;opacity:${letters*(1-left)}">${cur}</div>`;
+  h+=`<div class="abs" style="opacity:${letters};overflow:hidden;-webkit-mask-image:linear-gradient(transparent 44px,#000 96px)">`+ROWS.map(r=>{const yy=anchor+r.y-scrollTo;if(yy<-60||yy>900)return'';const on=r.l==cur,pick=r.n==TARGET?left:0,op=mix(1,on?1:(V=='a'?.2:.3),drag?1:1-seg(t,7.35,7.5));
+   return `<div class="row ${r.hd?'hd':''}" style="top:${yy}px;height:${r.h}px;opacity:${op};transform-origin:0 50%;transform:scale(${1+.05*pick})${V=='a'?` translateX(${pick*14}px)`:''};${pick&&V=='a'?'color:#1f3fd1;':''}">${pick&&V!='a'?`<i style="position:absolute;left:12px;right:70px;top:0;bottom:0;border-radius:16px;z-index:-1;background:${V=='b'?'#ffffff33':'#ff5a1f'};opacity:${pick}"></i>`:''}${r.hd||(V=='a'?'':icon(r.n,V=='b'?40:34,V=='c'?MONO:null))+`<span>${r.n}</span>`}</div>`}).join('')+'</div>';}
+ // рельс
+ if(search<1){h+=`<div class="abs" style="opacity:${(1-search)*seg(t,2.4,2.9)}">`+L.map((l,i)=>{const d=Math.abs(i-pos),w=near*Math.exp(-d*d/2.2),push=(V=='a'?26:V=='b'?58:0)*w,s=1+(V=='c'?.5:1.1)*w;
+  return (V=='c'?`<i style="position:absolute;right:14px;top:${RY(i)-1}px;height:2px;width:${8+34*w}px;background:${i==Math.round(pos)&&near>.3?'#ff5a1f':'#66696a'}"></i><i style="position:absolute;right:14px;top:${RY(i)+16}px;height:1px;width:${5+16*near*Math.exp(-((i+.5-pos)**2)/2.2)}px;background:#3a3d3f"></i>`:'')+`<div class="rl" style="left:${(V=='c'?364-34*w:railX-push)}px;top:${RY(i)}px;transform:scale(${s});opacity:${mix(.72,1,w)};${i==Math.round(pos)&&near>.3?`color:${ACC};`:''}">${l}</div>`}).join('')+'</div>'}
+ // поиск
+ if(search>0&&t<11.6){const res=typing=='r'?['Календарь','Калькулятор','Камера','Карты','Книги']:typing=='rf'?['Календарь','Калькулятор','Камера','Карты']:typing=='rfv'?['Камера']:FAV.slice(0,5);
+  const bg={a:'#eef1ef',b:'transparent',c:'#000'}[V];
+  h+=`<div class="abs ${V=='b'?'':''}" style="opacity:${search};background:${bg};${V=='b'?'backdrop-filter:blur(26px) brightness(.6);':''}"><div style="position:absolute;left:0;right:0;bottom:${390-(1-search)*120}px;display:flex;flex-direction:column-reverse">${res.map((n,i)=>`<div class="row" style="position:relative;height:${V=='a'?52:58}px;${i==0&&typing?`color:${V=='b'?'#fff':ACC}`:''}">${V=='a'?'':icon(n,40,V=='c'?MONO:null)}<span>${n}</span></div>`).join('')}</div>
+  <div class="${V=='b'?'glass':''}" style="position:absolute;left:18px;right:18px;bottom:${318-(1-search)*200}px;height:56px;border-radius:${V=='c'?16:28}px;display:flex;align-items:center;padding:0 22px;font:500 21px ${V=='c'?"'JetBrains Mono'":'Inter'};${V=='a'?'background:#0d1211;color:#fff;':V=='c'?'background:#1d1e20;':''}">${typing||'<span style="opacity:.6">Поиск</span>'}<i style="width:2px;height:24px;margin-left:3px;background:${V=='a'?'#fff':ACC};opacity:${Math.floor(t*2.5)%2}"></i></div>
+  <div style="position:absolute;left:0;right:0;bottom:${-(1-search)*300}px;height:300px;padding:14px 8px;background:${V=='a'?'#d3d8d6':V=='b'?'#ffffff1f':'#101112'}">${['qwertyuiop','asdfghjkl','zxcvbnm'].map(r=>`<div style="display:flex;justify-content:center;gap:6px;margin-bottom:10px">${[...r].map(c=>{const idx='rfv'.indexOf(c),hit=idx>=0&&Math.abs(t-(9.1+.24*(idx+1)))<.1;return `<b style="width:33px;height:46px;border-radius:7px;display:grid;place-items:center;font:500 19px Inter;background:${hit?ACC:V=='a'?'#fff':'#ffffff24'};color:${hit?(V=='b'?'#14232e':'#fff'):INK}">${c}</b>`}).join('')}</div>`).join('')}</div></div>`}
+ // запуск
+ const op=out(seg(t,7.4,7.8))*(1-io(seg(t,8.0,8.35)));
+ if(op>0)h+=`<div style="position:absolute;left:${mix(20,0,op)}px;right:${mix(80,0,op)}px;top:${mix(ty-24,0,op)}px;height:${mix(48,892,op)}px;border-radius:${mix(18,46,op)}px;background:${V=='a'?'#1f3fd1':V=='b'?'#c23a6b':'#ff5a1f'};opacity:${cl(op*3)};display:grid;place-items:center;color:#fff"><div class="disp" style="font-weight:600;font-size:52px;letter-spacing:-2px;opacity:${seg(op,.5,1)}">Музыка</div></div>`;
+ // касание
+ const sw=seg(t,8.35,8.7);let fx=railX-4,ffy=fy,fo=seg(t,4.35,4.55)*(1-seg(t,7.3,7.45));
+ if(left>0){fx=mix(fx,170,left);ffy=mix(fy,ty,left)}
+ if(sw>0&&sw<1){fx=206;ffy=mix(860,600,io(sw));fo=Math.sin(sw*Math.PI)}
+ h+=`<div id="finger" style="left:${fx}px;top:${ffy}px;opacity:${fo}"></div>`;
+ h+=`<div style="position:absolute;left:30px;right:30px;top:20px;display:flex;justify-content:space-between;font:600 14px Inter;color:${op>.5?'#fff':INK}"><span>${V=='b'||V=='a'?'9:41':''}</span><span>87%</span></div>`;
+ $('#phone').innerHTML=h}
+window.frame=frame;document.fonts.ready.then(()=>{frame(+new URLSearchParams(location.search).get('t')||3.4);window.ok=1})
+</script></body></html>
