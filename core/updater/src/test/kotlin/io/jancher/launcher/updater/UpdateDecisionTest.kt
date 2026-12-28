@@ -74,4 +74,12 @@ class UpdateDecisionTest {
             ),
         )
     }
+
+    @Test
+    fun `описание версии на языке телефона, без перевода остаётся русское`() {
+        val m = manifest().copy(notes = "Виджеты")
+        assertTrue(m.notesFor("en") == "Виджеты")
+        assertTrue(m.copy(notesEn = "Widgets").notesFor("en") == "Widgets")
+        assertTrue(m.copy(notesEn = "Widgets").notesFor("ru") == "Виджеты")
+    }
 }

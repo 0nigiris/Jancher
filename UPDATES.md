@@ -11,7 +11,7 @@
 3. `sha256sum app/build/outputs/apk/direct/release/app-direct-release.apk`
 4. `gh release create vX.Y.Z <apk> --title ... --notes ...`
 5. Обновить `update.json`: `versionCode`, `versionName`, `apkUrl`, `sha256`,
-   `sizeBytes`, `notes` — и запушить в `master`
+   `sizeBytes`, `notes` (по-русски), `notesEn` (по-английски) — и запушить в `master`
 
 Почему манифест лежит в ветке, а не в релизе: его можно поправить, не
 перевыкладывая APK — например, если нужно срочно отозвать неудачную версию,

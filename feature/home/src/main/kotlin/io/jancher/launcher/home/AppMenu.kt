@@ -170,12 +170,12 @@ fun AppMenu(
                         MenuPage.MAIN -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val tile = Modifier.weight(1f)
-                                ActionTile(if (isFavorite) "В избранном" else "В избранное", tile, ::drawStar, filled = isFavorite) {
+                                ActionTile(stringResource(if (isFavorite) R.string.favorite_on else R.string.favorite_off), tile, ::drawStar, filled = isFavorite) {
                                     onToggleFavorite(); close()
                                 }
-                                ActionTile("Имя", tile, ::drawPencil) { page = MenuPage.RENAME }
-                                ActionTile("Сведения", tile, ::drawInfo) { onOpenAppInfo(); close() }
-                                ActionTile("Удалить", tile, ::drawTrash, tint = ios.red) {
+                                ActionTile(stringResource(R.string.app_name_action), tile, ::drawPencil) { page = MenuPage.RENAME }
+                                ActionTile(stringResource(R.string.app_info), tile, ::drawInfo) { onOpenAppInfo(); close() }
+                                ActionTile(stringResource(R.string.app_uninstall), tile, ::drawTrash, tint = ios.red) {
                                     context.startActivity(
                                         Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.key.packageName))
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -191,12 +191,12 @@ fun AppMenu(
                                     }
                                 }
                                 IosRow(stringResource(R.string.icon), chevron = true) { page = MenuPage.ICON }
-                                IosRow("Группы", chevron = true, last = true) { page = MenuPage.GROUPS }
+                                IosRow(stringResource(R.string.groups), chevron = true, last = true) { page = MenuPage.GROUPS }
                             }
                         }
 
                         MenuPage.GROUPS -> Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ios.cell)) {
-                            IosRow("‹ Назад", titleColor = ios.tint) { page = MenuPage.MAIN }
+                            IosRow("‹ " + stringResource(R.string.back), titleColor = ios.tint) { page = MenuPage.MAIN }
                             groups.forEachIndexed { i, composed ->
                                 val inside = composed.apps.any { it.key == app.key }
                                 IosRow(
@@ -217,7 +217,7 @@ fun AppMenu(
                                 onCommit = { onRename(it); close() },
                             )
                             if (app.customLabel != null) {
-                                IosRow("Вернуть «${app.label}»", titleColor = ios.tint, last = true) {
+                                IosRow(stringResource(R.string.app_name_reset, app.label), titleColor = ios.tint, last = true) {
                                     onRename(null); close()
                                 }
                             }

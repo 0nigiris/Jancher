@@ -18,9 +18,13 @@ data class UpdateManifest(
     val sha256: String,
     val sizeBytes: Long = 0,
     val notes: String = "",
+    /** То же на английском: для всех языков, кроме русского. */
+    val notesEn: String = "",
     /**
      * Минимальная версия, с которой можно обновиться напрямую.
      * Пригодится, если когда-нибудь сломается формат конфигурации.
      */
     val minVersionCode: Int = 1,
-)
+) {
+    fun notesFor(language: String): String = if (language == "ru" || notesEn.isBlank()) notes else notesEn
+}

@@ -1,5 +1,6 @@
 package io.jancher.launcher.home
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -65,7 +66,7 @@ import io.jancher.launcher.model.GroupSort
 interface GroupEditorActions {
     fun close()
     fun open(groupId: Long?)
-    fun create()
+    fun create(title: String)
     fun move(groupId: Long, delta: Int)
     fun delete(groupId: Long)
     fun rename(groupId: Long, title: String)
@@ -165,35 +166,36 @@ private fun GroupList(groups: List<ComposedGroup>, actions: GroupEditorActions) 
         contentPadding = PaddingValues(bottom = 48.dp),
     ) {
         item {
-            NavBar("Настройки", actions::close, if (editing) "Готово" else "Порядок") { editing = !editing }
-            LargeTitle("Группы")
+            NavBar(stringResource(R.string.settings), actions::close, stringResource(if (editing) R.string.done else R.string.order)) { editing = !editing }
+            LargeTitle(stringResource(R.string.groups))
         }
         // Сверху: под списком из шестидесяти букв кнопку не найти.
         item {
+            val newGroup = stringResource(R.string.group_new)
             IosSection {
-                IosRow(title = "Новая группа", titleColor = ios.tint, last = true, onClick = actions::create)
+                IosRow(title = newGroup, titleColor = ios.tint, last = true, onClick = { actions.create(newGroup) })
             }
         }
         item {
             IosSection(
-                footer = "Группа сама собирает приложения по правилу, а ручные решения важнее правила. " +
-                    "Одно приложение может лежать в нескольких группах.",
+                footer = stringResource(R.string.groups_note),
             ) {
                 groups.forEachIndexed { i, composed ->
                     val g = composed.group
                     IosRow(
                         title = g.title,
-                        value = buildString {
-                            if (g.hidden) append("скрыта · ")
-                            append(composed.apps.size)
+                        value = if (g.hidden) {
+                            stringResource(R.string.group_hidden, composed.apps.size)
+                        } else {
+                            composed.apps.size.toString()
                         },
                         chevron = !editing,
                         last = i == groups.lastIndex,
                         onClick = if (editing) null else ({ actions.open(g.id) }),
                         trailing = if (editing) {
                             {
-                                ArrowButton("↑", "Выше", enabled = i > 0) { actions.move(g.id, -1) }
-                                ArrowButton("↓", "Ниже", enabled = i < groups.lastIndex) { actions.move(g.id, 1) }
+                                ArrowButton("↑", stringResource(R.string.move_up), enabled = i > 0) { actions.move(g.id, -1) }
+                                ArrowButton("↓", stringResource(R.string.move_down), enabled = i < groups.lastIndex) { actions.move(g.id, 1) }
                             }
                         } else {
                             null
@@ -222,8 +224,9 @@ private fun ArrowButton(symbol: String, label: String, enabled: Boolean, onClick
 }
 
 private val CATEGORIES = listOf(
-    0 to "Игры", 1 to "Музыка и аудио", 2 to "Видео", 3 to "Фото",
-    4 to "Общение", 5 to "Новости", 6 to "Карты", 7 to "Работа", 8 to "Специальные возможности",
+    0 to R.string.category_games, 1 to R.string.category_audio, 2 to R.string.category_video,
+    3 to R.string.category_photo, 4 to R.string.category_social, 5 to R.string.category_news,
+    6 to R.string.category_maps, 7 to R.string.category_work, 8 to R.string.category_accessibility,
 )
 
 @Composable
@@ -239,16 +242,16 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         contentPadding = PaddingValues(bottom = 48.dp),
     ) {
         item {
-            NavBar("Группы", { actions.open(null) })
+            NavBar(stringResource(R.string.groups), { actions.open(null) })
             LargeTitle(g.title)
         }
 
         item {
-            IosSection(header = "Название") {
+            IosSection(header = stringResource(R.string.name)) {
                 IosTextField(
                     initial = g.title,
                     key = g.id,
-                    placeholder = "Название группы",
+                    placeholder = stringResource(R.string.group_name),
                     onCommit = { actions.rename(g.id, it) },
                 )
             }
@@ -259,10 +262,13 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         }
 
         if (g.role != GroupRole.FAVORITES) item {
-            IosSection(header = "Вид") {
+            IosSection(header = stringResource(R.string.layout)) {
                 Box(Modifier.padding(12.dp)) {
                     IosSegmented(
-                        options = listOf("Список", "Просторно", "Сетка", "Кнопки"),
+                        options = listOf(
+                            stringResource(R.string.layout_list), stringResource(R.string.layout_comfort),
+                            stringResource(R.string.layout_grid), stringResource(R.string.layout_buttons),
+                        ),
                         selected = g.layout.ordinal,
                         onSelect = { actions.setLayout(g.id, GroupLayout.entries[it]) },
                     )
@@ -272,13 +278,15 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
 
         item {
             IosSection(
-                header = "Порядок",
-                footer = "«Часто» считает только запуски из Jancher, прямо на телефоне. " +
-                    "Разрешение на статистику не нужно, наружу ничего не уходит.",
+                header = stringResource(R.string.order),
+                footer = stringResource(R.string.order_note),
             ) {
                 Box(Modifier.padding(12.dp)) {
                     IosSegmented(
-                        options = listOf("Вручную", "А–Я", "Часто", "Новые"),
+                        options = listOf(
+                            stringResource(R.string.sort_manual), stringResource(R.string.sort_alpha),
+                            stringResource(R.string.sort_often), stringResource(R.string.sort_new),
+                        ),
                         selected = g.sort.ordinal,
                         onSelect = { actions.setSort(g.id, GroupSort.entries[it]) },
                     )
@@ -289,7 +297,7 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         item {
             IosSection {
                 IosRow(
-                    title = "Скрыть с главного экрана",
+                    title = stringResource(R.string.group_hide),
                     last = true,
                     trailing = { IosSwitch(g.hidden, { actions.setHidden(g.id, it) }) },
                 )
@@ -297,9 +305,9 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         }
 
         item {
-            IosSection(header = "В группе · ${composed.apps.size}") {
+            IosSection(header = stringResource(R.string.in_group, composed.apps.size)) {
                 if (composed.apps.isEmpty()) {
-                    IosRow(title = "Пока пусто", titleColor = ios.secondaryLabel, last = true)
+                    IosRow(title = stringResource(R.string.group_empty), titleColor = ios.secondaryLabel, last = true)
                 }
                 val order = composed.apps.map { it.key }
                 composed.apps.forEachIndexed { i, app ->
@@ -318,11 +326,11 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         }
 
         item {
-            IosSection(header = "Добавить") {
+            IosSection(header = stringResource(R.string.widget_add)) {
                 IosTextField(
                     initial = query,
                     key = "q${g.id}",
-                    placeholder = "Поиск приложения",
+                    placeholder = stringResource(R.string.app_search),
                     onChange = { query = it },
                 )
             }
@@ -332,10 +340,14 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
         if (g.role != GroupRole.FAVORITES) {
             item {
                 IosSection(
-                    footer = if (confirmDelete) "Приложения останутся в других группах и в поиске." else null,
+                    footer = if (confirmDelete) stringResource(R.string.group_delete_note) else null,
                 ) {
                     IosRow(
-                        title = if (confirmDelete) "Точно удалить «${g.title}»" else "Удалить группу",
+                        title = if (confirmDelete) {
+                            stringResource(R.string.group_delete_confirm, g.title)
+                        } else {
+                            stringResource(R.string.group_delete)
+                        },
                         titleColor = ios.red,
                         last = true,
                         onClick = {
@@ -384,6 +396,7 @@ private fun AppEditRow(
     onMove: (Int) -> Unit = {},
 ) {
     val ios = LocalIos.current
+    val toggleLabel = stringResource(if (included) R.string.app_remove else R.string.app_add, app.displayLabel)
     IosRow(
         title = app.displayLabel,
         last = last,
@@ -394,9 +407,7 @@ private fun AppEditRow(
                     .clip(CircleShape)
                     .background(if (included) ios.red else ios.green)
                     .iosPress(onClick = onToggle)
-                    .semantics {
-                        contentDescription = if (included) "Убрать ${app.displayLabel}" else "Добавить ${app.displayLabel}"
-                    },
+                    .semantics { contentDescription = toggleLabel },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -409,8 +420,8 @@ private fun AppEditRow(
         },
         trailing = if (reorder) {
             {
-                ArrowButton("↑", "Выше", canUp) { onMove(-1) }
-                ArrowButton("↓", "Ниже", canDown) { onMove(1) }
+                ArrowButton("↑", stringResource(R.string.move_up), canUp) { onMove(-1) }
+                ArrowButton("↓", stringResource(R.string.move_down), canDown) { onMove(1) }
             }
         } else {
             null
@@ -422,18 +433,17 @@ private fun AppEditRow(
 private fun RuleSection(groupId: Long, rule: GroupRule?, actions: GroupEditorActions) {
     val ios = LocalIos.current
     IosSection(
-        header = "Само попадает",
+        header = stringResource(R.string.rule),
         footer = when (rule) {
-            is GroupRule.Category -> "Категорию указывает разработчик приложения, и у многих её нет. " +
-                "Недостающее добавьте вручную ниже."
-            GroupRule.Unassigned -> "Страховка: здесь всё, что не попало ни в одну другую группу."
+            is GroupRule.Category -> stringResource(R.string.rule_category_note)
+            GroupRule.Unassigned -> stringResource(R.string.rule_rest_note)
             else -> null
         },
     ) {
-        IosRow("Ничего, только вручную", trailing = { IosCheck(rule == null) }) {
+        IosRow(stringResource(R.string.rule_none), trailing = { IosCheck(rule == null) }) {
             actions.setRule(groupId, null)
         }
-        IosRow("По первой букве", trailing = { IosCheck(rule is GroupRule.AlphaRange) }) {
+        IosRow(stringResource(R.string.rule_letter), trailing = { IosCheck(rule is GroupRule.AlphaRange) }) {
             if (rule !is GroupRule.AlphaRange) actions.setRule(groupId, RuleConfig.Alpha('A', 'D'))
         }
         if (rule is GroupRule.AlphaRange) {
@@ -442,28 +452,28 @@ private fun RuleSection(groupId: Long, rule: GroupRule?, actions: GroupEditorAct
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("от", style = IosType.body, color = ios.secondaryLabel)
+                Text(stringResource(R.string.rule_from), style = IosType.body, color = ios.secondaryLabel)
                 LetterField(rule.from) { actions.setRule(groupId, RuleConfig.Alpha(it, maxOf(it, rule.to))) }
-                Text("до", style = IosType.body, color = ios.secondaryLabel)
+                Text(stringResource(R.string.rule_to), style = IosType.body, color = ios.secondaryLabel)
                 LetterField(rule.to) { actions.setRule(groupId, RuleConfig.Alpha(minOf(it, rule.from), it)) }
             }
         }
-        IosRow("По категории", trailing = { IosCheck(rule is GroupRule.Category) }) {
+        IosRow(stringResource(R.string.rule_category), trailing = { IosCheck(rule is GroupRule.Category) }) {
             if (rule !is GroupRule.Category) actions.setRule(groupId, RuleConfig.Category(0))
         }
         if (rule is GroupRule.Category) {
             CATEGORIES.forEach { (value, title) ->
                 IosRow(
-                    "    $title",
+                    "    " + stringResource(title),
                     titleColor = ios.secondaryLabel,
                     trailing = { IosCheck(rule.playCategory == value) },
                 ) { actions.setRule(groupId, RuleConfig.Category(value)) }
             }
         }
-        IosRow("Всё, что не попало в другие", trailing = { IosCheck(rule == GroupRule.Unassigned) }) {
+        IosRow(stringResource(R.string.rule_rest), trailing = { IosCheck(rule == GroupRule.Unassigned) }) {
             actions.setRule(groupId, RuleConfig.Unassigned)
         }
-        IosRow("Все приложения", last = true, trailing = { IosCheck(rule == GroupRule.AllApps) }) {
+        IosRow(stringResource(R.string.rule_all), last = true, trailing = { IosCheck(rule == GroupRule.AllApps) }) {
             actions.setRule(groupId, RuleConfig.AllApps)
         }
     }

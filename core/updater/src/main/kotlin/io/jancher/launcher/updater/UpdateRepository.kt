@@ -135,7 +135,7 @@ class UpdateRepository(
     private fun UpdateManifest.toInfo() = UpdateInfo(
         versionCode = versionCode,
         versionName = versionName,
-        notes = notes,
+        notes = notesFor(java.util.Locale.getDefault().language),
         sizeBytes = sizeBytes,
     )
 

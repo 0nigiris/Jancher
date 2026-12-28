@@ -20,7 +20,7 @@ object DefaultConfig {
     fun create(locale: Locale = Locale.getDefault()): LauncherConfig {
         val favorites = GroupConfig(
             id = 1L,
-            title = "Избранное",
+            title = if (locale.language == "ru") "Избранное" else "Favorites",
             position = 0,
             role = GroupRole.FAVORITES,
             layout = GroupLayout.LIST_COMFORT,

@@ -1,5 +1,7 @@
 package io.jancher.launcher.home
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -69,7 +71,7 @@ fun UpdateBanner(
             when (state) {
                 is UpdateState.Available -> {
                     Text(
-                        text = "Есть версия ${state.info.versionName}",
+                        text = stringResource(R.string.update_available, state.info.versionName),
                         style = IosType.headline,
                         color = Color.White,
                     )
@@ -82,7 +84,11 @@ fun UpdateBanner(
                         )
                     }
                     Actions(
-                        primary = "Обновить" + state.info.sizeBytes.asSizeSuffix(),
+                        primary = if (state.info.sizeBytes <= 0) {
+                            stringResource(R.string.update_action)
+                        } else {
+                            stringResource(R.string.update_action_size, (state.info.sizeBytes / 1024f / 1024f).roundToInt())
+                        },
                         onPrimary = onDownload,
                         onSecondary = onDismiss,
                     )
@@ -90,7 +96,7 @@ fun UpdateBanner(
 
                 is UpdateState.Downloading -> {
                     Text(
-                        text = "Загрузка ${state.info.versionName}",
+                        text = stringResource(R.string.update_downloading, state.info.versionName),
                         style = IosType.headline,
                         color = Color.White,
                     )
@@ -107,32 +113,32 @@ fun UpdateBanner(
 
                 is UpdateState.ReadyToInstall -> {
                     Text(
-                        text = "Версия ${state.info.versionName} готова",
+                        text = stringResource(R.string.update_ready, state.info.versionName),
                         style = IosType.headline,
                         color = Color.White,
                     )
                     Text(
-                        text = "Система спросит подтверждение",
+                        text = stringResource(R.string.update_ready_note),
                         style = IosType.subheadline,
                         color = IosDark.secondaryLabel,
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    Actions(primary = "Установить", onPrimary = onInstall, onSecondary = onDismiss)
+                    Actions(primary = stringResource(R.string.update_install), onPrimary = onInstall, onSecondary = onDismiss)
                 }
 
                 is UpdateState.Failed -> {
                     Text(
-                        text = when (state.reason) {
-                            UpdateError.CHECKSUM -> "Файл скачался повреждённым"
-                            UpdateError.INSTALL_FAILED -> "Установка не удалась"
-                            UpdateError.BLOCKED -> "Установку запретила система (Auto Blocker)"
-                            UpdateError.MALFORMED -> "Непонятный ответ сервера"
-                            UpdateError.NETWORK -> "Не удалось скачать"
-                        },
+                        text = stringResource(when (state.reason) {
+                            UpdateError.CHECKSUM -> R.string.update_checksum
+                            UpdateError.INSTALL_FAILED -> R.string.update_install_failed
+                            UpdateError.BLOCKED -> R.string.update_blocked
+                            UpdateError.MALFORMED -> R.string.update_malformed
+                            UpdateError.NETWORK -> R.string.update_network
+                        }),
                         style = IosType.headline,
                         color = Color.White,
                     )
-                    Actions(primary = "Повторить", onPrimary = onDownload, onSecondary = onDismiss)
+                    Actions(primary = stringResource(R.string.update_retry), onPrimary = onDownload, onSecondary = onDismiss)
                 }
 
                 else -> Unit
@@ -152,7 +158,7 @@ private fun Actions(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Pill(primary, IosDark.tint, Modifier.weight(1f), onPrimary)
-        Pill("Позже", IosDark.fill, Modifier.weight(1f), onSecondary)
+        Pill(stringResource(R.string.update_later), IosDark.fill, Modifier.weight(1f), onSecondary)
     }
 }
 
@@ -170,6 +176,3 @@ private fun Pill(text: String, background: Color, modifier: Modifier, onClick: (
         Text(text, style = IosType.headline.copy(fontSize = 15.sp), color = Color.White, maxLines = 1)
     }
 }
-
-private fun Long.asSizeSuffix(): String =
-    if (this <= 0) "" else " · ${this / 1024 / 1024} МБ"

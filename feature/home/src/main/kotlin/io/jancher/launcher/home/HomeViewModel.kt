@@ -90,7 +90,7 @@ class HomeViewModel(
             settingsPage.value = SettingsPage.MAIN
         }
         override fun open(groupId: Long?) { editor.value = groupId ?: EDITOR_LIST }
-        override fun create() = io { editor.value = createGroup("Новая группа") }
+        override fun create(title: String) = io { editor.value = createGroup(title) }
         override fun move(groupId: Long, delta: Int) = io { moveGroup(groupId, delta) }
         override fun delete(groupId: Long) = io {
             deleteGroup(groupId)
