@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.jancher.launcher.platform.AppLauncher
 import io.jancher.launcher.platform.IconCache
 import io.jancher.launcher.platform.ShortcutSource
+import io.jancher.launcher.platform.Widgets
 
 /**
  * Кеш иконок и запуск приложений нужны почти в каждом элементе списка.
@@ -20,6 +21,10 @@ val LocalAppLauncher = staticCompositionLocalOf<AppLauncher> {
 
 val LocalShortcutSource = staticCompositionLocalOf<ShortcutSource> {
     error("ShortcutSource не предоставлен")
+}
+
+val LocalWidgets = staticCompositionLocalOf<Widgets> {
+    error("Widgets не предоставлен")
 }
 
 /** Размер иконок из настроек. Действует на главном экране и в поиске, но не в самих настройках. */

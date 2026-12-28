@@ -72,4 +72,20 @@
     <string name="icon_original">App’s own icon</string>
     <string name="icon_search">Search icons</string>
     <string name="icon_no_packs">Install an icon pack to choose a picture from it.</string>
+    <string name="look_instrument">Instrument</string>
+    <string name="look_glass">Glass</string>
+    <string name="accent">Accent color</string>
+    <string name="color_signal">Signal orange</string>
+    <string name="search">Search</string>
+    <string name="battery">Battery</string>
+    <string name="battery_charging">Charging</string>
+    <string name="day_passed">Day: %1$d%%</string>
+    <string name="favorites_hint">Hold an app in the list and tap the star. It will appear here.</string>
+    <string name="widgets">Widgets</string>
+    <string name="widget_add">Add</string>
+    <string name="widget_note">Holding a widget on the home screen opens this page.</string>
+    <string name="widget_up">Move up</string>
+    <string name="widget_remove">Remove</string>
+    <string name="widget_gone">App removed</string>
+    <string name="widget_failed">Widget was not added</string>
 </resources>

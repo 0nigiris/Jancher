@@ -31,6 +31,7 @@ data class LauncherConfig(
     val appPrefs: Map<String, AppPrefs> = emptyMap(),
     val nextGroupId: Long = 1L,
     val settings: Settings = Settings(),
+    val widgets: List<WidgetConfig> = emptyList(),
 ) {
     companion object {
         const val CURRENT_VERSION = 2
@@ -45,9 +46,37 @@ data class Settings(
      * настройка, а не поведение по умолчанию.
      */
     val trueBlack: Boolean = false,
+    val look: HomeLook = HomeLook.INSTRUMENT,
+    /** Яркий цвет «Прибора»: ARGB либо [COLOR_FROM_WALLPAPER]. */
+    val accent: Int = DEFAULT_ACCENT,
+    /** Часы и иконки «Стекла». */
     val clock: ClockSettings = ClockSettings(),
     val icons: IconSettings = IconSettings(),
+    /** Часы и иконки «Прибора»: у каждого вида свои, переключение их не сбивает. */
+    val instrumentClock: ClockSettings = ClockSettings(style = ClockStyle.DOTS),
+    val instrumentIcons: IconSettings = IconSettings(treatment = IconTreatment.THEMED, color = -1),
 )
+
+const val DEFAULT_ACCENT: Int = 0xFFFF5A1F.toInt()
+
+/** INSTRUMENT — «Прибор», GLASS — «Стекло». Имена уходят в config.json: не переименовывать. */
+enum class HomeLook { INSTRUMENT, GLASS }
+
+val Settings.activeClock: ClockSettings
+    get() = if (look == HomeLook.INSTRUMENT) instrumentClock else clock
+
+val Settings.activeIcons: IconSettings
+    get() = if (look == HomeLook.INSTRUMENT) instrumentIcons else icons
+
+fun Settings.withClock(value: ClockSettings): Settings =
+    if (look == HomeLook.INSTRUMENT) copy(instrumentClock = value) else copy(clock = value)
+
+fun Settings.withIcons(value: IconSettings): Settings =
+    if (look == HomeLook.INSTRUMENT) copy(instrumentIcons = value) else copy(icons = value)
+
+/** Номер виджета выдан системой этого телефона: на другом он ничего не значит. */
+@Serializable
+data class WidgetConfig(val id: Int, val heightDp: Int)
 
 /** Порядок значений — порядок в выборе. Имена уходят в config.json: не переименовывать. */
 enum class ClockStyle { THIN, BOLD, COMPACT, STACKED, OUTLINE, WORDS, DAY, FLIP, DIGITAL, DOTS, ANALOG, ANALOG_NUMBERS }

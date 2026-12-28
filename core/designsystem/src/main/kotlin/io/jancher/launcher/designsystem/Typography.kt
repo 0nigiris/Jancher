@@ -27,6 +27,9 @@ val InterDisplay = FontFamily(
     Font(R.font.inter_display_semibold, FontWeight.SemiBold),
 )
 
+/** JetBrains Mono (SIL OFL, лицензия в licenses/JetBrainsMono-OFL.txt): показания и буквы в «Приборе». */
+val Mono = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium))
+
 /** Тень, которая держит белый текст читаемым на любых обоях. */
 val WallpaperShadow = Shadow(Color(0x73000000), Offset(0f, 1f), blurRadius = 10f)
 

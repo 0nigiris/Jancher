@@ -72,4 +72,20 @@
     <string name="icon_original">Родная иконка</string>
     <string name="icon_search">Поиск иконки</string>
     <string name="icon_no_packs">Установите иконпак, чтобы выбрать из него картинку.</string>
+    <string name="look_instrument">Прибор</string>
+    <string name="look_glass">Стекло</string>
+    <string name="accent">Яркий цвет</string>
+    <string name="color_signal">Сигнальный оранжевый</string>
+    <string name="search">Поиск</string>
+    <string name="battery">Батарея</string>
+    <string name="battery_charging">Заряжается</string>
+    <string name="day_passed">День: %1$d%%</string>
+    <string name="favorites_hint">Удерживайте приложение в списке и нажмите звезду. Оно появится здесь.</string>
+    <string name="widgets">Виджеты</string>
+    <string name="widget_add">Добавить</string>
+    <string name="widget_note">Долгое нажатие на виджет на главном экране открывает эту страницу.</string>
+    <string name="widget_up">Поднять выше</string>
+    <string name="widget_remove">Убрать</string>
+    <string name="widget_gone">Приложение удалено</string>
+    <string name="widget_failed">Виджет не добавлен</string>
 </resources>

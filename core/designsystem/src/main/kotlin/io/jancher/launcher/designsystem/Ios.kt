@@ -122,14 +122,14 @@ object IosMotion {
 }
 
 @Composable
-fun ProvideIos(dark: Boolean, trueBlack: Boolean, content: @Composable () -> Unit) {
+fun ProvideIos(dark: Boolean, trueBlack: Boolean, tint: Color? = null, content: @Composable () -> Unit) {
     val colors = when {
         !dark -> IosLight
         trueBlack -> IosDark
         // Не «чистый чёрный»: фон чуть светлее, как в iOS на подложке.
         else -> IosDark.copy(groupedBackground = Color(0xFF0B0B0C))
     }
-    CompositionLocalProvider(LocalIos provides colors, content = content)
+    CompositionLocalProvider(LocalIos provides (if (tint != null) colors.copy(tint = tint) else colors), content = content)
 }
 
 /** Нажатие в духе iOS: подсветка ячейки, без ряби Material. */

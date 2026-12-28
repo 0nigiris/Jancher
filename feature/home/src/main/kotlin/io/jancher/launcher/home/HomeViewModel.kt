@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.jancher.launcher.data.AppMatcher
 import io.jancher.launcher.data.ComposedGroup
 import io.jancher.launcher.data.Settings
+import io.jancher.launcher.data.WidgetConfig
 import io.jancher.launcher.data.LauncherRepository
 import io.jancher.launcher.data.RuleConfig
 import io.jancher.launcher.model.GroupLayout
@@ -32,6 +33,7 @@ data class HomeUiState(
     val settings: Settings = Settings(),
     val settingsPage: SettingsPage? = null,
     val customIcons: Map<String, String> = emptyMap(),
+    val widgets: List<WidgetConfig> = emptyList(),
     /** null — редактор закрыт; [EDITOR_LIST] — список групп; иначе id открытой группы. */
     val editor: Long? = null,
     val allGroups: List<ComposedGroup> = emptyList(),
@@ -137,6 +139,7 @@ class HomeViewModel(
                 settings = state.settings,
                 settingsPage = settings,
                 customIcons = state.customIcons,
+                widgets = state.widgets,
                 editor = editorRoute,
                 allGroups = state.groups,
                 allApps = state.allApps,
@@ -194,6 +197,10 @@ class HomeViewModel(
 
     fun changeSettings(transform: (Settings) -> Settings) {
         viewModelScope.launch { repository.updateSettings(transform) }
+    }
+
+    fun changeWidgets(transform: (List<WidgetConfig>) -> List<WidgetConfig>) {
+        viewModelScope.launch { repository.updateWidgets(transform) }
     }
 
     fun setIcon(key: ComponentKey, icon: CustomIcon?) {

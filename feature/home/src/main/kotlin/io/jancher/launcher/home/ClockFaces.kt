@@ -43,7 +43,7 @@ private val thin = WallpaperType.clock.copy(fontFeatureSettings = "tnum")
 private val bold = thin.copy(fontWeight = FontWeight.SemiBold)
 
 @Composable
-internal fun TimeFace(style: ClockStyle, now: LocalDateTime, is24: Boolean, color: Color) {
+internal fun TimeFace(style: ClockStyle, now: LocalDateTime, is24: Boolean, color: Color, accent: Color? = null) {
     val hour = if (is24) now.hour else (now.hour + 11) % 12 + 1
     val hh = if (is24) "%02d".format(hour) else hour.toString()
     val mm = "%02d".format(now.minute)
@@ -93,7 +93,7 @@ internal fun TimeFace(style: ClockStyle, now: LocalDateTime, is24: Boolean, colo
             FlipCard(mm, color)
         }
         ClockStyle.DIGITAL -> Canvas(Modifier.padding(vertical = 12.dp).size(228.dp, 80.dp)) { segments("$hh:$mm", color) }
-        ClockStyle.DOTS -> Canvas(Modifier.padding(vertical = 12.dp).size(265.dp, 74.dp)) { dots("$hh:$mm", color) }
+        ClockStyle.DOTS -> Canvas(Modifier.padding(vertical = 12.dp).size(265.dp, 74.dp)) { dots("$hh:$mm", color, accent) }
         ClockStyle.ANALOG -> Canvas(Modifier.padding(vertical = 10.dp).size(168.dp)) { dial(now, color, null) }
         ClockStyle.ANALOG_NUMBERS -> {
             val measurer = rememberTextMeasurer()
@@ -179,20 +179,24 @@ private val DOT_DIGITS = listOf(
     intArrayOf(14, 17, 17, 14, 17, 17, 14), intArrayOf(14, 17, 17, 15, 1, 2, 12),
 )
 
-private fun DrawScope.dots(text: String, color: Color) {
+private fun DrawScope.dots(text: String, color: Color, accent: Color?) {
     val step = size.height / 7
     val r = step * 0.4f
     var column = 0
     for (c in text) {
         if (c == ':') {
-            listOf(2, 4).forEach { drawCircle(color, r, Offset((column + 0.5f) * step, (it + 0.5f) * step)) }
+            listOf(2, 4).forEach { drawCircle(accent ?: color, r, Offset((column + 0.5f) * step, (it + 0.5f) * step)) }
             column += 2
             continue
         }
         DOT_DIGITS[c.digitToInt()].forEachIndexed { row, bits ->
             for (i in 0 until 5) {
+                val at = Offset((column + i + 0.5f) * step, (row + 0.5f) * step)
                 if (bits shr (4 - i) and 1 == 1) {
-                    drawCircle(color, r, Offset((column + i + 0.5f) * step, (row + 0.5f) * step))
+                    drawCircle(color, r, at)
+                } else if (accent != null) {
+                    // Погасшие точки матрицы видны только на плитке: на обоях это был бы шум.
+                    drawCircle(color.copy(alpha = 0.14f), r * 0.32f, at)
                 }
             }
         }

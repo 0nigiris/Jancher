@@ -44,7 +44,16 @@ import androidx.compose.ui.unit.dp
 import io.jancher.launcher.data.ClockSettings
 import io.jancher.launcher.data.ClockStyle
 import io.jancher.launcher.data.IconSettings
+import io.jancher.launcher.data.DEFAULT_ACCENT
+import io.jancher.launcher.data.HomeLook
 import io.jancher.launcher.data.Settings
+import io.jancher.launcher.data.WidgetConfig
+import io.jancher.launcher.data.activeClock
+import io.jancher.launcher.data.activeIcons
+import io.jancher.launcher.data.withClock
+import io.jancher.launcher.data.withIcons
+import io.jancher.launcher.platform.WidgetChoice
+import androidx.compose.ui.graphics.SolidColor
 import io.jancher.launcher.designsystem.IosCheck
 import io.jancher.launcher.designsystem.IosRow
 import io.jancher.launcher.designsystem.IosSection
@@ -59,7 +68,7 @@ import io.jancher.launcher.model.IconShape
 import io.jancher.launcher.model.IconTreatment
 import io.jancher.launcher.platform.IconPack
 
-enum class SettingsPage { MAIN, CLOCK, ICONS }
+enum class SettingsPage { MAIN, CLOCK, ICONS, WIDGETS }
 
 /** Всё, что настройки умеют делать за своими пределами. */
 interface SettingsActions {
@@ -71,12 +80,17 @@ interface SettingsActions {
     fun openGroups()
     fun exportConfig()
     fun importConfig()
+    fun addWidget(choice: WidgetChoice)
+    fun removeWidget(id: Int)
+    fun resizeWidget(id: Int, heightDp: Int)
+    fun raiseWidget(id: Int)
 }
 
 @Composable
 fun SettingsOverlay(
     page: SettingsPage,
     settings: Settings,
+    widgets: List<WidgetConfig>,
     sampleApps: List<App>,
     isDefaultHome: Boolean,
     versionName: String,
@@ -113,16 +127,22 @@ fun SettingsOverlay(
                     SettingsPage.CLOCK -> {
                         NavBar(stringResource(R.string.settings), { actions.open(SettingsPage.MAIN) })
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
-                            ClockPage(settings.clock) { change -> actions.change { it.copy(clock = change(it.clock)) } }
+                            ClockPage(settings.activeClock) { change -> actions.change { it.withClock(change(it.activeClock)) } }
+                        }
+                    }
+                    SettingsPage.WIDGETS -> {
+                        NavBar(stringResource(R.string.settings), { actions.open(SettingsPage.MAIN) })
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
+                            WidgetsPage(widgets, actions)
                         }
                     }
                     SettingsPage.ICONS -> {
                         NavBar(stringResource(R.string.settings), { actions.open(SettingsPage.MAIN) })
                         LargeTitle(stringResource(R.string.icons))
                         // Образец не прокручивается: иначе не видно, что меняет настройка внизу.
-                        IconSample(sampleApps, settings.icons.scale)
+                        IconSample(sampleApps, settings.activeIcons.scale)
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
-                            IconsPage(settings.icons) { change -> actions.change { it.copy(icons = change(it.icons)) } }
+                            IconsPage(settings.activeIcons) { change -> actions.change { it.withIcons(change(it.activeIcons)) } }
                         }
                     }
                 }
@@ -148,16 +168,26 @@ private fun MainPage(
         }
     }
 
-    IosSection(header = stringResource(R.string.look), footer = stringResource(R.string.true_black_note)) {
+    val instrument = settings.look == HomeLook.INSTRUMENT
+    LookPicker(settings) { look -> actions.change { it.copy(look = look) } }
+    if (instrument) {
+        IosSection(header = stringResource(R.string.accent)) {
+            ColorRow(settings.accent, ACCENTS) { value -> actions.change { it.copy(accent = value) } }
+        }
+    }
+
+    IosSection(footer = if (instrument) null else stringResource(R.string.true_black_note)) {
         IosRow(
             stringResource(R.string.clock),
-            value = stringResource(settings.clock.style.label()),
+            value = stringResource(settings.activeClock.style.label()),
             chevron = true,
             onClick = { actions.open(SettingsPage.CLOCK) },
         )
         IosRow(stringResource(R.string.icons), chevron = true, onClick = { actions.open(SettingsPage.ICONS) })
-        IosRow(stringResource(R.string.groups), chevron = true, onClick = actions::openGroups)
-        IosRow(
+        IosRow(stringResource(R.string.widgets), chevron = true, onClick = { actions.open(SettingsPage.WIDGETS) })
+        IosRow(stringResource(R.string.groups), chevron = true, last = instrument, onClick = actions::openGroups)
+        // «Прибор» и так чёрный.
+        if (!instrument) IosRow(
             stringResource(R.string.true_black),
             last = true,
             trailing = { IosSwitch(settings.trueBlack, { on -> actions.change { it.copy(trueBlack = on) } }) },
@@ -181,6 +211,66 @@ private fun MainPage(
         color = ios.secondaryLabel,
         modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
     )
+}
+
+/** Выбор вида главного экрана по маленьким образцам. */
+@Composable
+private fun LookPicker(settings: Settings, onPick: (HomeLook) -> Unit) {
+    val ios = LocalIos.current
+    val now = rememberNow()
+    val accent = resolveColor(settings.accent)
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HomeLook.entries.forEach { look ->
+            val chosen = look == settings.look
+            val glass = look == HomeLook.GLASS
+            val shape = RoundedCornerShape(22.dp)
+            Column(
+                Modifier.weight(1f).iosPress(role = Role.RadioButton) { onPick(look) }.semantics { selected = chosen },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth().height(208.dp).clip(shape)
+                        .background(if (glass) SAMPLE_WALLPAPER else SolidColor(Color.Black))
+                        .border(if (chosen) 3.dp else 1.dp, if (chosen) ios.tint else ios.separator, shape)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val part = Modifier.clip(RoundedCornerShape(9.dp))
+                        .background(if (glass) Color(0x40FFFFFF) else InstrumentColors.tile)
+                    Box(
+                        if (glass) Modifier.padding(vertical = 14.dp) else part.fillMaxWidth().padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ClockFace(
+                            (if (glass) settings.clock else settings.instrumentClock).copy(scale = 1f, showDate = false),
+                            now,
+                            previewScale = (if (glass) settings.clock else settings.instrumentClock).style.previewScale() * 0.8f,
+                            accent = if (glass) null else accent,
+                        )
+                    }
+                    if (glass) {
+                        Box(part.fillMaxWidth().weight(1f))
+                        Box(part.fillMaxWidth().height(18.dp))
+                    } else {
+                        repeat(2) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(part.weight(1f).fillMaxSize())
+                                Box(part.weight(1f).fillMaxSize())
+                            }
+                        }
+                    }
+                }
+                Text(
+                    stringResource(if (glass) R.string.look_glass else R.string.look_instrument),
+                    style = IosType.subheadline,
+                    color = if (chosen) ios.tint else ios.secondaryLabel,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -329,13 +419,13 @@ private fun ScaleSection(value: Float, scales: List<Float>, onChange: (Float) ->
 }
 
 @Composable
-private fun ColorRow(value: Int, onChange: (Int) -> Unit) {
+private fun ColorRow(value: Int, colors: List<Pair<Int, Int>> = COLORS, onChange: (Int) -> Unit) {
     val ios = LocalIos.current
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        COLORS.forEach { (color, label) ->
+        colors.forEach { (color, label) ->
             val name = stringResource(label)
             val chosen = color == value
             Box(
@@ -359,6 +449,10 @@ private fun ColorRow(value: Int, onChange: (Int) -> Unit) {
         }
     }
 }
+
+/** Чёрный на чёрном экране не виден, поэтому среди ярких цветов его нет. */
+private val ACCENTS: List<Pair<Int, Int>>
+    get() = listOf(DEFAULT_ACCENT to R.string.color_signal) + COLORS.dropLast(1)
 
 private val COLORS: List<Pair<Int, Int>> = listOf(
     -1 to R.string.color_white,

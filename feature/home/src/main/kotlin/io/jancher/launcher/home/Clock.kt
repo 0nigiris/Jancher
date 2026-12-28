@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +39,13 @@ import java.util.Locale
  * календарь, долгое нажатие — настройки.
  */
 @Composable
-fun Clock(settings: ClockSettings, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Clock(
+    settings: ClockSettings,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    centered: Boolean = false,
+    accent: Color? = null,
+) {
     val context = LocalContext.current
     val now = rememberNow()
 
@@ -50,6 +57,8 @@ fun Clock(settings: ClockSettings, onLongClick: () -> Unit, modifier: Modifier =
         settings = settings,
         now = now,
         modifier = modifier,
+        centered = centered,
+        accent = accent,
         timeModifier = Modifier.springPress(
             onClick = { open(Intent(AlarmClock.ACTION_SHOW_ALARMS)) },
             onLongClick = onLongClick,
@@ -72,6 +81,9 @@ fun ClockFace(
     timeModifier: Modifier = Modifier,
     dateModifier: Modifier = Modifier,
     previewScale: Float = 1f,
+    centered: Boolean = false,
+    /** Второй цвет для циферблатов, у которых он есть; задан — часы стоят на плитке, а не на обоях. */
+    accent: Color? = null,
 ) {
     val context = LocalContext.current
     val locale = Locale.getDefault()
@@ -88,7 +100,7 @@ fun ClockFace(
     val density = LocalDensity.current
     val factor = settings.scale.coerceIn(0.5f, 1.3f) * previewScale
     CompositionLocalProvider(LocalDensity provides Density(density.density * factor, 1f)) {
-        Column(modifier) {
+        Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             val date = @Composable {
                 if (settings.showDate) {
                     Text(
@@ -106,7 +118,7 @@ fun ClockFace(
                 // Рисованные циферблаты экранный диктор прочесть не может, а
                 // «ноль девять двоеточие» ему ни к чему: время проговаривается целиком.
                 timeModifier.clearAndSetSemantics { contentDescription = spoken },
-            ) { TimeFace(settings.style, now, is24, color) }
+            ) { TimeFace(settings.style, now, is24, color, accent) }
             if (!dateAbove) date()
         }
     }
@@ -132,11 +144,7 @@ fun rememberNow(): LocalDateTime {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LifecycleStartEffect(context) {
         now = LocalDateTime.now()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                now = LocalDateTime.now()
-            }
-        }
+        val receiver = receiver { now = LocalDateTime.now() }
         val filter = IntentFilter(Intent.ACTION_TIME_TICK).apply {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -145,4 +153,8 @@ fun rememberNow(): LocalDateTime {
         onStopOrDispose { context.unregisterReceiver(receiver) }
     }
     return now
+}
+
+internal fun receiver(block: (Intent) -> Unit) = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = block(intent)
 }

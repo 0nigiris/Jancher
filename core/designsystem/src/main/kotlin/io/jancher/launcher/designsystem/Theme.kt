@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 fun JancherTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     trueBlack: Boolean = false,
+    tint: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -42,6 +43,6 @@ fun JancherTheme(
         colorScheme = colorScheme,
         typography = JancherTypography,
     ) {
-        ProvideIos(dark = darkTheme, trueBlack = trueBlack, content = content)
+        ProvideIos(dark = darkTheme, trueBlack = trueBlack, tint = tint, content = content)
     }
 }

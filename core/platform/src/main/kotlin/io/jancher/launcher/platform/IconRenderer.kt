@@ -68,7 +68,7 @@ class IconRenderer(private val context: Context, private val size: Int) {
 
     private fun themed(icon: Drawable, shape: IconShape, color: Int): Bitmap {
         val hue = if (color == COLOR_FROM_WALLPAPER) context.getColor(android.R.color.system_accent1_200) else color
-        val plate = ColorUtils.blendARGB(hue, Color.BLACK, 0.72f)
+        val plate = ColorUtils.blendARGB(hue, Color.BLACK, 0.84f)
         val glyph = ColorUtils.blendARGB(hue, Color.WHITE, 0.25f)
         val layer = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
         val art = bitmap { canvas ->

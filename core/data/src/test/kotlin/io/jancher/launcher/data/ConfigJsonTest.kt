@@ -50,4 +50,15 @@ class ConfigJsonTest {
         assertNull(CustomIcon.parse("мусор"))
         assertNull(CustomIcon.parse("a/b/c"))
     }
+
+    @Test
+    fun `после обновления с 0_5_0 открывается Прибор, а часы и иконки остаются у Стекла`() {
+        val s = ConfigJson.decode("""{"settings":{"clock":{"style":"FLIP"},"icons":{"pack":"a.b"}}}""").settings
+        assertEquals(HomeLook.INSTRUMENT, s.look)
+        assertEquals(ClockStyle.DOTS, s.activeClock.style)
+        val glass = s.copy(look = HomeLook.GLASS)
+        assertEquals(ClockStyle.FLIP, glass.activeClock.style)
+        assertEquals("a.b", glass.activeIcons.pack)
+        assertEquals(s.instrumentClock, glass.withClock(ClockSettings(ClockStyle.THIN)).instrumentClock)
+    }
 }

@@ -32,6 +32,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import io.jancher.launcher.designsystem.IosType
@@ -46,7 +47,7 @@ import io.jancher.launcher.model.GroupLayout
  * системе нужен прямоугольник источника, иначе окно разворачивается из центра.
  */
 @Composable
-private fun Modifier.launchable(app: App, onLongClick: (App) -> Unit): Modifier {
+internal fun Modifier.launchable(app: App, onLongClick: (App) -> Unit): Modifier {
     val launcher = LocalAppLauncher.current
     val view = LocalView.current
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -69,6 +70,7 @@ fun AppRow(
     modifier: Modifier = Modifier,
     iconSize: Dp = 40.dp,
     onLongClick: (App) -> Unit = {},
+    textColor: Color = Color.White,
 ) {
     Row(
         modifier = modifier
@@ -81,7 +83,11 @@ fun AppRow(
         AppIcon(key = app.key, size = iconSize * LocalIconScale.current)
         Text(
             text = app.displayLabel,
-            style = if (iconSize < 40.dp) WallpaperType.appSmall else WallpaperType.app,
+            style = (if (iconSize < 40.dp) WallpaperType.appSmall else WallpaperType.app).let {
+                // Тень нужна белому тексту на обоях, тёмный на цветной плашке она смазывает.
+                if (textColor == Color.White) it else it.copy(shadow = null)
+            },
+            color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -97,10 +103,10 @@ fun GroupLayout.columns(): Int = when (this) {
 
 /** Одна строка группы в выбранном виде. */
 @Composable
-fun AppLine(apps: List<App>, layout: GroupLayout, onLongClick: (App) -> Unit) {
+fun AppLine(apps: List<App>, layout: GroupLayout, onLongClick: (App) -> Unit, textColor: Color = Color.White) {
     when (layout) {
-        GroupLayout.LIST_COMPACT -> AppRow(apps.first(), iconSize = 32.dp, onLongClick = onLongClick)
-        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 40.dp, onLongClick = onLongClick)
+        GroupLayout.LIST_COMPACT -> AppRow(apps.first(), iconSize = 32.dp, onLongClick = onLongClick, textColor = textColor)
+        GroupLayout.LIST_COMFORT -> AppRow(apps.first(), iconSize = 40.dp, onLongClick = onLongClick, textColor = textColor)
         GroupLayout.GRID, GroupLayout.LARGE_BUTTONS -> Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

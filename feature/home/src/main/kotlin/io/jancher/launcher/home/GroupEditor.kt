@@ -258,7 +258,7 @@ private fun GroupDetail(composed: ComposedGroup, allApps: List<App>, actions: Gr
             item { RuleSection(g.id, g.rule, actions) }
         }
 
-        item {
+        if (g.role != GroupRole.FAVORITES) item {
             IosSection(header = "Вид") {
                 Box(Modifier.padding(12.dp)) {
                     IosSegmented(

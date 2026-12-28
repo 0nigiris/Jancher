@@ -22,7 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import io.jancher.launcher.designsystem.Inter
+import io.jancher.launcher.designsystem.LocalIos
+import io.jancher.launcher.designsystem.Mono
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.jancher.launcher.model.App
@@ -40,6 +47,7 @@ fun SearchOverlay(
     onQueryChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onLongClickApp: (App) -> Unit,
+    instrument: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -53,7 +61,7 @@ fun SearchOverlay(
     Box(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)),
+            .background(Color.Black.copy(alpha = if (instrument) 1f else SCRIM_ALPHA)),
     ) {
         Column(
             Modifier
@@ -79,18 +87,19 @@ fun SearchOverlay(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = Color.White,
+                    fontFamily = if (instrument) Mono else Inter,
                 ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                cursorBrush = SolidColor(LocalIos.current.tint),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onDismiss() }),
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (state.query.isEmpty()) {
                             Text(
-                                text = "Поиск",
+                                text = stringResource(R.string.search),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = Color.White.copy(alpha = 0.6f),
                             )
                         }
                         field()
@@ -98,8 +107,16 @@ fun SearchOverlay(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .then(
+                        if (instrument) {
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(InstrumentColors.idle)
+                        } else {
+                            Modifier.glass(RoundedCornerShape(28.dp))
+                        },
+                    )
                     .focusRequester(focusRequester)
-                    .padding(vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.jancher.launcher.designsystem.InterDisplay
+import io.jancher.launcher.designsystem.Mono
 import io.jancher.launcher.designsystem.WallpaperType
 import kotlin.math.PI
 import kotlin.math.abs
@@ -62,6 +65,8 @@ fun GroupRail(
     onCommit: (Int) -> Unit,
     onPick: (Float?) -> Unit,
     onPickRelease: () -> Unit,
+    /** Задан — рельс рисуется шкалой прибора: деления и буква этого цвета вместо кружка. */
+    scaleColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     if (labels.isEmpty()) return
@@ -95,9 +100,11 @@ fun GroupRail(
         val itemPx = minOf(with(density) { ITEM_MAX.toPx() }, total / labels.size)
         val top = (total - itemPx * labels.size) / 2f
         val itemDp = with(density) { itemPx.toDp() }
-        val shiftPx = with(density) { ARC_SHIFT.toPx() }
+        val shiftPx = with(density) { (if (scaleColor == null) ARC_SHIFT else SCALE_SHIFT).toPx() }
         val pickPx = with(density) { PICK_DISTANCE.toPx() }
         val radius = itemPx * ARC_SPAN_ITEMS
+        // Буква шкалы стоит левее своего деления.
+        val scaleInset = if (scaleColor == null) 0f else with(density) { 6.dp.toPx() }
 
         fun indexAt(y: Float) = ((y - top) / itemPx).toInt().coerceIn(0, labels.size - 1)
 
@@ -165,6 +172,23 @@ fun GroupRail(
             }
         }
 
+        if (scaleColor != null) {
+            Canvas(Modifier.fillMaxHeight().width(RAIL_WIDTH)) {
+                labels.indices.forEach { index ->
+                    val y = top + itemPx * (index + 0.5f)
+                    val t = abs(y - fingerY) / radius
+                    val bump = (if (t < 1f) (1f + cos(PI.toFloat() * t)) / 2f else 0f) * strength
+                    val on = index == active && !picking
+                    drawLine(
+                        if (on) scaleColor else Color.White.copy(alpha = 0.34f + 0.3f * bump),
+                        Offset(size.width - (6.dp.toPx() + shiftPx * bump), y),
+                        Offset(size.width, y),
+                        (if (on) 2.5.dp else 1.5.dp).toPx(),
+                    )
+                }
+            }
+        }
+
         labels.forEachIndexed { index, label ->
             val center = top + itemPx * (index + 0.5f)
             val t = abs(center - fingerY) / radius
@@ -172,7 +196,7 @@ fun GroupRail(
             val isActive = index == active
             Box(
                 Modifier
-                    .offset { IntOffset((-shiftPx * bump).roundToInt(), (top + itemPx * index).roundToInt()) }
+                    .offset { IntOffset((-shiftPx * bump - scaleInset).roundToInt(), (top + itemPx * index).roundToInt()) }
                     .width(RAIL_WIDTH)
                     .height(itemDp)
                     .graphicsLayer {
@@ -184,13 +208,18 @@ fun GroupRail(
             ) {
                 Text(
                     text = label.take(1),
+                    color = if (isActive && scaleColor != null) scaleColor else Color.White,
                     style = WallpaperType.rail.copy(
+                        fontFamily = if (scaleColor != null) Mono else WallpaperType.rail.fontFamily,
+                        fontSize = if (scaleColor != null) 12.sp else WallpaperType.rail.fontSize,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                     ),
                     textAlign = TextAlign.Center,
                 )
             }
         }
+
+        if (scaleColor != null) return@BoxWithConstraints
 
         // Кружок шире рельса: wrapContentSize(unbounded) не даёт родителю
         // ужать его до 28dp, иначе он сплющивается в капсулу.
@@ -234,6 +263,7 @@ fun GroupRail(
 private val RAIL_WIDTH = 28.dp
 private val ITEM_MAX = 21.dp
 private val ARC_SHIFT = 56.dp
+private val SCALE_SHIFT = 44.dp
 private val BUBBLE = 52.dp
 /** Насколько увести палец влево от рельса, чтобы начать выбирать приложение. */
 private val PICK_DISTANCE = 96.dp

@@ -24,6 +24,7 @@ data class LauncherState(
     val settings: Settings = Settings(),
     /** Свои иконки приложений: ключ приложения → значение из [AppPrefs.customIcon]. */
     val customIcons: Map<String, String> = emptyMap(),
+    val widgets: List<WidgetConfig> = emptyList(),
 )
 
 /**
@@ -43,6 +44,7 @@ class LauncherRepository(
                 groups = GroupComposer.compose(apps, effective.toGroups(), effective.toMembers()),
                 allApps = apps.sortedBy { it.displayLabel.lowercase() },
                 settings = effective.settings,
+                widgets = effective.widgets,
                 customIcons = effective.appPrefs
                     .mapNotNull { (key, pref) -> pref.customIcon?.let { key to it } }.toMap(),
             )
@@ -70,8 +72,15 @@ class LauncherRepository(
     suspend fun importConfig(text: String): Boolean {
         val imported = ConfigJson.decodeForImport(text) ?: return false
         store.backup()
-        store.update { imported.ensureInitialised() }
+        // Номера виджетов из чужого файла здесь недействительны: остаются свои.
+        store.update { current -> imported.ensureInitialised().copy(widgets = current.widgets) }
         return true
+    }
+
+    suspend fun widgetIds(): Set<Int> = store.config.first().widgets.map { it.id }.toSet()
+
+    suspend fun updateWidgets(transform: (List<WidgetConfig>) -> List<WidgetConfig>) {
+        store.update { it.copy(widgets = transform(it.widgets)) }
     }
 
     suspend fun setCustomIcon(key: ComponentKey, icon: String?) {

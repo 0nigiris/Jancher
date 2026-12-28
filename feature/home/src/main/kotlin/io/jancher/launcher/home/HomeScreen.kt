@@ -8,11 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.Color
-import android.os.SystemClock
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalConfiguration
 import io.jancher.launcher.designsystem.WallpaperType
 import androidx.compose.foundation.background
@@ -45,6 +43,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import io.jancher.launcher.data.ComposedGroup
 import io.jancher.launcher.model.App
+import android.app.Activity
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import io.jancher.launcher.data.HomeLook
+import io.jancher.launcher.designsystem.LocalIos
+import io.jancher.launcher.designsystem.Mono
 import io.jancher.launcher.model.UpdateState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -84,9 +88,8 @@ fun HomeScreen(
     onSetIcon: (io.jancher.launcher.model.ComponentKey, io.jancher.launcher.model.CustomIcon?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val favoritesLayout = state.allGroups
-        .firstOrNull { it.group.role == io.jancher.launcher.model.GroupRole.FAVORITES }
-        ?.group?.layout ?: io.jancher.launcher.model.GroupLayout.LIST_COMFORT
+    val instrument = state.settings.look == HomeLook.INSTRUMENT
+    val accent = resolveColor(state.settings.accent)
     var railPreview by remember { mutableStateOf<Int?>(null) }
 
     // Рельс: звезда (избранное), затем только непустые группы — «#» и буквы.
@@ -131,6 +134,18 @@ fun HomeScreen(
         }
     }
 
+    // Главный экран тёмный в любой теме, и значки состояния на нём светлые.
+    // Настройки и редактор групп следуют теме.
+    val ios = LocalIos.current
+    val lightPage = (state.settingsPage != null || state.editor != null) && !ios.dark
+    LaunchedEffect(lightPage) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightPage
+            isAppearanceLightNavigationBars = lightPage
+        }
+    }
+
     Box(
         modifier
             .fillMaxSize()
@@ -145,7 +160,7 @@ fun HomeScreen(
                 )
             },
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (instrument) 1f else dim)))
 
         AnimatedContent(
             targetState = lettersMode,
@@ -156,21 +171,10 @@ fun HomeScreen(
             label = "home",
         ) { letters ->
             if (!letters) {
-                val bornAt = remember { SystemClock.uptimeMillis() }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().systemBarsPadding(),
-                    contentPadding = PaddingValues(start = 24.dp, end = 72.dp, top = topGap, bottom = 48.dp),
-                ) {
-                    item(key = "clock") { 
-                        Clock(
-                            settings = state.settings.clock,
-                            onLongClick = { settingsActions.open(SettingsPage.CLOCK) },
-                            modifier = Modifier.padding(bottom = 28.dp).staggerIn(0, bornAt),
-                        )
-                    }
-                    itemsIndexed(state.favorites.chunked(favoritesLayout.columns()), key = { _, r -> "f-" + r.first().key.asString() }) { i, row ->
-                        Box(Modifier.staggerIn(i + 1, bornAt)) { AppLine(row, favoritesLayout, onLongClickApp) }
-                    }
+                if (instrument) {
+                    InstrumentHome(state, accent, onLongClickApp, settingsActions::open)
+                } else {
+                    GlassHome(state, onLongClickApp, onOpenSearch, settingsActions::open)
                 }
             } else {
                 val listState = rememberLazyListState(initialFirstVisibleItemIndex = headerIndex[targetId] ?: 0)
@@ -212,14 +216,20 @@ fun HomeScreen(
                         when (line) {
                             is LetterLine.Header -> Text(
                                 text = line.group.group.title,
-                                style = WallpaperType.letter,
+                                style = if (instrument) {
+                                    WallpaperType.letter.copy(fontFamily = Mono, fontSize = 15.sp, lineHeight = 20.sp, color = accent)
+                                } else {
+                                    WallpaperType.letter
+                                },
                                 modifier = Modifier
                                     .padding(top = 18.dp, bottom = 4.dp)
                                     .graphicsLayer { this.alpha = alpha },
                             )
                             is LetterLine.Apps -> {
                                 val picked = line.key == pickedKey
-                                val lift by animateFloatAsState(if (picked) 1f else 0f, spring(0.7f, 700f), label = "pick")
+                                // Пружина проскакивает ниже нуля, а отрицательный отступ роняет приложение.
+                                val spring by animateFloatAsState(if (picked) 1f else 0f, spring(0.7f, 700f), label = "pick")
+                                val lift = spring.coerceAtLeast(0f)
                                 Box(
                                     Modifier
                                         .graphicsLayer {
@@ -229,9 +239,15 @@ fun HomeScreen(
                                             transformOrigin = TransformOrigin(0f, 0.5f)
                                         }
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.14f * lift))
+                                        .background(if (instrument) accent.copy(alpha = lift.coerceIn(0f, 1f)) else Color.White.copy(alpha = 0.14f * lift))
                                         .padding(horizontal = (8 * lift).dp),
-                                ) { AppLine(line.apps, line.group.group.layout, onLongClickApp) }
+                                ) {
+                                    AppLine(
+                                        line.apps, line.group.group.layout, onLongClickApp,
+                                        // На ярком цвете белый текст читается плохо.
+                                        textColor = if (instrument && picked) Color.Black else Color.White,
+                                    )
+                                 }
                             }
                         }
                     }
@@ -253,6 +269,7 @@ fun HomeScreen(
                 }
                 pickedKey = null
             },
+            scaleColor = if (instrument) accent else null,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .systemBarsPadding()
@@ -263,6 +280,7 @@ fun HomeScreen(
             SettingsOverlay(
                 page = page,
                 settings = state.settings,
+                widgets = state.widgets,
                 sampleApps = (state.favorites + state.allApps).distinct(),
                 isDefaultHome = isDefaultHome,
                 versionName = versionName,
@@ -311,6 +329,7 @@ fun HomeScreen(
                 onQueryChange = onQueryChange,
                 onDismiss = onCloseSearch,
                 onLongClickApp = onLongClickApp,
+                instrument = instrument,
             )
         }
 

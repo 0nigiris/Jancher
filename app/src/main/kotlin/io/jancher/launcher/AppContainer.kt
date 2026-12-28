@@ -9,6 +9,8 @@ import io.jancher.launcher.platform.IconCache
 import io.jancher.launcher.platform.IconLook
 import io.jancher.launcher.platform.InstalledAppsSource
 import io.jancher.launcher.platform.ShortcutSource
+import io.jancher.launcher.platform.Widgets
+import io.jancher.launcher.data.activeIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +32,8 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val iconCache = IconCache(appContext, iconSizePx = dp(ICON_SIZE_DP))
+
+    val widgets = Widgets(appContext)
 
     val appLauncher = AppLauncher(appContext)
 
@@ -55,7 +59,7 @@ class AppContainer(context: Context) {
     init {
         scope.launch {
             repository.state.map { state ->
-                val icons = state.settings.icons
+                val icons = state.settings.activeIcons
                 IconLook(icons.pack, icons.shape, icons.treatment, icons.color, state.customIcons)
             }.distinctUntilChanged().collect(iconCache::configure)
         }
